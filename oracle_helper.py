@@ -1,4 +1,5 @@
 from collections import defaultdict
+import json
 import re
 import requests
 from tmdb_helper import TMDB_API_KEY, BASE_URL
@@ -510,3 +511,46 @@ def buscar_en_tmdb(titulo, anio):
             pass
 
     return sorted(results, key=lambda r: r.get('popularity', 0), reverse=True)[0]
+
+
+class RespuestaInvalida(ValueError):
+    pass
+
+
+def _campo(d, key, max_len=300):
+    v = d.get(key)
+    if v is None or isinstance(v, (dict, list)):
+        return ''
+    return str(v).strip()[:max_len]
+
+
+def _a_item(d, motivo_key, es_bonus):
+    if not isinstance(d, dict):
+        return None
+    titulo = _campo(d, 'original_title', 200) or _campo(d, 'title', 200)
+    if not titulo:
+        return None
+    justif = f"Dir. {_campo(d, 'director', 100)}. {_campo(d, motivo_key, 600)} {_campo(d, 'feeling_after_watching', 400)}".strip()
+    return {'titulo': titulo, 'anio': _campo(d, 'year', 10), 'justificacion': justif, 'bonus': es_bonus}
+
+
+def parsear_respuesta(texto, cantidad):
+    texto = (texto or '').strip()
+    if texto.startswith("```json"):
+        texto = texto[7:-3].strip()
+    elif texto.startswith("```"):
+        texto = texto[3:-3].strip()
+    try:
+        parsed = json.loads(texto)
+    except ValueError as e:
+        raise RespuestaInvalida('json') from e
+    if not isinstance(parsed, dict) or not isinstance(parsed.get('recommendations'), list):
+        raise RespuestaInvalida('schema')
+
+    todos = [i for i in (_a_item(r, 'why_it_fits', False) for r in parsed['recommendations'][:cantidad + 3]) if i]
+    if not todos:
+        raise RespuestaInvalida('empty')
+    bonus = _a_item(parsed.get('bonus'), 'why_it_is_essential', True)
+    if bonus:
+        todos.append(bonus)
+    return todos

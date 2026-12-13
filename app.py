@@ -431,32 +431,13 @@ def oracle():
         log.update({k: usage.get(k) for k in ('prompt_tokens', 'completion_tokens', 'total_tokens')})
         app.logger.info(json.dumps(log))
 
-        texto_limpio = data['choices'][0]['message']['content'].strip()
-        if texto_limpio.startswith("```json"):
-            texto_limpio = texto_limpio[7:-3].strip()
-        elif texto_limpio.startswith("```"):
-            texto_limpio = texto_limpio[3:-3].strip()
-
-        parsed = json.loads(texto_limpio)
-
-        todos = []
-        for rec in parsed.get('recommendations', []):
-            justif = f"Dir. {rec.get('director', '')}. {rec.get('why_it_fits', '')} {rec.get('feeling_after_watching', '')}".strip()
-            todos.append({
-                'titulo': rec.get('original_title') or rec.get('title', ''),
-                'anio': rec.get('year', ''),
-                'justificacion': justif,
-                'bonus': False
-            })
-        bonus_raw = parsed.get('bonus')
-        if bonus_raw:
-            justif = f"Dir. {bonus_raw.get('director', '')}. {bonus_raw.get('why_it_is_essential', '')} {bonus_raw.get('feeling_after_watching', '')}".strip()
-            todos.append({
-                'titulo': bonus_raw.get('original_title') or bonus_raw.get('title', ''),
-                'anio': bonus_raw.get('year', ''),
-                'justificacion': justif,
-                'bonus': True
-            })
+        try:
+            contenido = data['choices'][0]['message']['content']
+            todos = oracle_helper.parsear_respuesta(contenido, cantidad)
+        except (KeyError, IndexError, TypeError, oracle_helper.RespuestaInvalida) as e:
+            app.logger.warning(json.dumps({'event': 'llm_invalid_output', 'user_id': session['user_id'],
+                                           'reason': str(e) or type(e).__name__}))
+            return jsonify({'error': "El Oráculo respondió algo que no pudo interpretar. Probá de nuevo."})
 
         existing_tmdb_ids = {str(p.tmdb_id) for p in mis_pelis if p.tmdb_id}
         blacklist_ids = {str(b.tmdb_id) for b in blacklist if b.tmdb_id}

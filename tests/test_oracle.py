@@ -72,6 +72,14 @@ class OracleLoggingTests(unittest.TestCase):
         done = next(l for l in logs if l['event'] == 'oracle_result')
         self.assertEqual(done['returned'], 4)
 
+    def test_salida_invalida_de_la_ia(self):
+        resp = groq_response()
+        resp.json.return_value['choices'][0]['message']['content'] = '{"hack": true}'
+        result, logs = self.post_oracle(resp)
+        self.assertEqual(result.status_code, 200)
+        self.assertIn('no pudo interpretar', result.get_json()['error'])
+        self.assertEqual(logs[-1]['event'], 'llm_invalid_output')
+
     def test_logs_rate_limit(self):
         result, logs = self.post_oracle(groq_response(429))
         self.assertIn('saturado', result.get_json()['error'])
