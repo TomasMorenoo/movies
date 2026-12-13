@@ -7,12 +7,17 @@ import csv
 from io import StringIO
 from dotenv import load_dotenv
 import json
+import logging
+import time
 import requests
 from datetime import datetime
 
 load_dotenv()
 
+GROQ_MODEL = 'llama-3.3-70b-versatile'
+
 app = Flask(__name__)
+app.logger.setLevel(logging.INFO)
 app.secret_key = os.environ['SECRET_KEY']
 if len(app.secret_key) < 32 or app.secret_key == 'fallback_dev_key_cambiar_en_prod':
     raise RuntimeError('SECRET_KEY debe tener al menos 32 caracteres aleatorios')
@@ -396,6 +401,9 @@ def oracle():
         excluir_str = f"\n\nPelículas que YA recomendé en ESTA misma consulta (NO repetir ninguna, ni siquiera el bonus): {', '.join(ya_mostradas)}."
 
     prompt = oracle_helper.build_json_prompt(historial_str, perfil_str, excluir_str, cantidad)
+    log = {'event': 'llm_call', 'provider': 'groq', 'model': GROQ_MODEL, 'user_id': session['user_id'],
+           'requested': cantidad, 'prompt_chars': len(prompt), 'status': None}
+    started = time.perf_counter()
 
     try:
         groq_key = os.getenv('GROQ_API_KEY')
@@ -403,7 +411,7 @@ def oracle():
             'https://api.groq.com/openai/v1/chat/completions',
             headers={'Authorization': f'Bearer {groq_key}', 'Content-Type': 'application/json'},
             json={
-                'model': 'llama-3.3-70b-versatile',
+                'model': GROQ_MODEL,
                 'messages': [{'role': 'user', 'content': prompt}],
                 'temperature': 0.9,
                 'top_p': 0.9,
@@ -411,11 +419,19 @@ def oracle():
             },
             timeout=30
         )
+        log['status'] = resp.status_code
+        log['latency_ms'] = round((time.perf_counter() - started) * 1000)
         if resp.status_code == 429:
+            app.logger.warning(json.dumps(log))
             return jsonify({'error': "El Oráculo está saturado (límite de la IA gratuita). Esperá unos segundos y volvé a intentar."})
         resp.raise_for_status()
 
-        texto_limpio = resp.json()['choices'][0]['message']['content'].strip()
+        data = resp.json()
+        usage = data.get('usage') or {}
+        log.update({k: usage.get(k) for k in ('prompt_tokens', 'completion_tokens', 'total_tokens')})
+        app.logger.info(json.dumps(log))
+
+        texto_limpio = data['choices'][0]['message']['content'].strip()
         if texto_limpio.startswith("```json"):
             texto_limpio = texto_limpio[7:-3].strip()
         elif texto_limpio.startswith("```"):
@@ -504,10 +520,17 @@ def oracle():
                 ya_guardados.add(r['tmdb_id'])
         db.session.commit()
 
+        app.logger.info(json.dumps({'event': 'oracle_result', 'user_id': session['user_id'],
+                                    'returned': len(finales),
+                                    'total_ms': round((time.perf_counter() - started) * 1000)}))
         return jsonify({'success': True, 'peliculas': finales})
 
     except Exception as e:
-        app.logger.error('Oracle failure: %s', type(e).__name__)
+        if log['status'] is None:
+            log['latency_ms'] = round((time.perf_counter() - started) * 1000)
+        log['event'] = 'oracle_error'
+        log['error'] = type(e).__name__
+        app.logger.error(json.dumps(log))
         return jsonify({'error': 'No se pudieron obtener recomendaciones. Intentá nuevamente.'}), 502
 
 @app.route('/dashboard/oracle/prompt')
