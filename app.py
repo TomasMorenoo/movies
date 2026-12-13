@@ -398,7 +398,7 @@ def oracle():
 
     excluir_str = ""
     if ya_mostradas:
-        excluir_str = f"\n\nPelículas que YA recomendé en ESTA misma consulta (NO repetir ninguna, ni siquiera el bonus): {', '.join(ya_mostradas)}."
+        excluir_str = f"\n\nPelículas que YA recomendé en ESTA misma consulta (NO repetir ninguna, ni siquiera el bonus): {', '.join(oracle_helper.limpiar(t) for t in ya_mostradas)}."
 
     prompt = oracle_helper.build_json_prompt(historial_str, perfil_str, excluir_str, cantidad)
     log = {'event': 'llm_call', 'provider': 'groq', 'model': GROQ_MODEL, 'user_id': session['user_id'],
