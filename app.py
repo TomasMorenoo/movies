@@ -21,7 +21,7 @@ from datetime import datetime
 
 load_dotenv()
 
-GROQ_MODEL = 'llama-3.3-70b-versatile'
+GROQ_MODEL = os.getenv('GROQ_MODEL', 'openai/gpt-oss-120b')
 STARTED_AT = time.time()
 
 app = Flask(__name__)
@@ -705,6 +705,7 @@ def oracle():
                 'messages': [{'role': 'user', 'content': prompt}],
                 'temperature': 0.9,
                 'top_p': 0.9,
+                'reasoning_effort': 'low',
                 'response_format': {'type': 'json_object'}
             },
             timeout=30

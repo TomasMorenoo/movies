@@ -39,7 +39,7 @@ en común entre ambos perfiles.
 Navegador (PWA, Jinja + JS)
         │ HTTPS
         ▼
-Flask + Gunicorn (Docker) ──► Groq API (llama-3.3-70b-versatile)
+Flask + Gunicorn (Docker) ──► Groq API (openai/gpt-oss-120b)
         │                 └─► TMDB · IMDb dataset (diario)
         ▼
 PostgreSQL 15 (Docker)
@@ -56,7 +56,7 @@ PostgreSQL 15 (Docker)
 
 ## Stack
 
-Python 3.10 · Flask · SQLAlchemy · PostgreSQL · Groq (Llama 3.3 70B) · TMDB · Docker · Gunicorn
+Python 3.10 · Flask · SQLAlchemy · PostgreSQL · Groq (GPT-OSS 120B) · TMDB · Docker · Gunicorn
 
 ## Ejecución local
 
