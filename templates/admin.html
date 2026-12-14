@@ -24,16 +24,16 @@
       <table class="table admin-table align-middle mb-0">
         <thead>
           <tr>
-            <th>#</th><th>Usuario</th><th>Mail</th><th class="text-center">Rol</th>
+            <th class="d-none d-sm-table-cell">#</th><th>Usuario</th><th>Mail</th><th class="text-center">Rol</th>
             <th class="text-end" title="Vistas / Volver a ver / Watchlist / Abandonadas">Películas</th>
           </tr>
         </thead>
         <tbody>
           {% for u, total, vistas, volver, watchlist, abandonadas in usuarios %}
           <tr>
-            <td class="text-muted">{{ u.id }}</td>
+            <td class="text-muted d-none d-sm-table-cell">{{ u.id }}</td>
             <td class="fw-bold">{{ u.username }}</td>
-            <td>
+            <td class="admin-mail">
               {% if u.email %}
                 {{ u.email }}
                 {% if u.email_verified %}<span class="badge badge-ok ms-1">verificado</span>
@@ -87,6 +87,12 @@
   #restore-form .form-control::placeholder { color: #B5B5B5; }
   #restore-form .form-label { font-size: 0.85rem; color: var(--text-muted); margin-bottom: 4px; }
   .admin-table { --bs-table-bg: transparent; --bs-table-color: var(--text-main); --bs-table-border-color: rgba(255,255,255,0.08); font-size: 0.9rem; }
+  .admin-mail { word-break: break-all; }
+  @media (max-width: 575px) {
+    .admin-table { font-size: 0.78rem; }
+    .admin-table th, .admin-table td { padding: 0.5rem 0.3rem; }
+    .admin-table td .text-muted { font-size: 0.68rem !important; }
+  }
   .admin-table th { color: var(--text-muted); font-weight: 600; font-size: 0.8rem; text-transform: uppercase; }
   .badge-ok { background: rgba(0,200,83,0.18); color: #69F0AE; }
   .badge-warn { background: rgba(255,171,0,0.18); color: #FFD740; }

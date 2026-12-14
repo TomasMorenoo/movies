@@ -29,16 +29,18 @@
 
     @media (max-width: 767px) {
         .top10-grid { grid-template-columns: repeat(2, 1fr); }
+        .top10-actions .btn { font-size: 0.8rem; padding: 0.35rem 0.9rem !important; }
+        #top10-capture { padding: 12px; }
     }
 </style>
 
-<div class="d-flex justify-content-between align-items-center mb-4">
-    <h3 class="fw-bold m-0">🏆 Mi Top 10</h3>
-    <div class="d-flex gap-2">
-        <button id="btn-download" class="btn btn-accent rounded-pill px-4 fw-bold">
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-4">
+    <h3 class="fw-bold m-0 text-nowrap">🏆 Mi Top 10</h3>
+    <div class="d-flex gap-2 top10-actions">
+        <button id="btn-download" class="btn btn-accent rounded-pill px-4 fw-bold text-nowrap">
             📸 Descargar imagen
         </button>
-        <a href="{{ url_for('index') }}" class="btn btn-custom-outline btn-sm rounded-pill px-3">← Volver</a>
+        <a href="{{ url_for('index') }}" class="btn btn-custom-outline btn-sm rounded-pill px-3 d-flex align-items-center text-nowrap">← Volver</a>
     </div>
 </div>
 
@@ -53,7 +55,7 @@
         {% for p in peliculas %}
         <div class="top10-card">
             <img class="top10-poster"
-                 src="{{ 'https://image.tmdb.org/t/p/w500' + p.poster_path if p.poster_path else '/static/mbvault-512.png' }}"
+                 src="{{ 'https://image.tmdb.org/t/p/w500' + p.poster_path + '?cors=1' if p.poster_path else '/static/mbvault-512.png' }}"
                  alt="{{ p.title }}"
                  crossorigin="anonymous">
             <div class="top10-rank">#{{ loop.index }}</div>

@@ -27,6 +27,9 @@
 
     /* ---- Stats cards mobile ---- */
     @media (max-width: 575px) {
+        .nav-tabs { display: grid; grid-template-columns: repeat(4, 1fr); overflow: visible; }
+        .nav-tabs .nav-link { white-space: normal; width: 100%; height: 100%; padding: 0.45rem 0.2rem; font-size: 0.72rem; line-height: 1.2; text-align: center; }
+        .nav-tabs .nav-link .badge { display: inline-block; margin: 2px 0 0 !important; }
         .stat-value { font-size: 1.4rem; }
         .stat-card { padding: 0.6rem !important; }
     }
