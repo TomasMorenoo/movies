@@ -17,6 +17,10 @@
         .error { color: #FF1744; font-size: 0.85rem; margin-bottom: 15px; background: rgba(255,23,68,0.1); padding: 8px; border-radius: 5px; }
         .toggle-link { display: block; margin-top: 20px; color: #A0A0A0; font-size: 0.85rem; text-decoration: none; transition: 0.2s; }
         .toggle-link:hover { color: #00E5FF; }
+        .info { color: #00E5FF; font-size: 0.85rem; margin-bottom: 15px; background: rgba(0,229,255,0.08); padding: 8px; border-radius: 5px; }
+        .hint { color: #A0A0A0; font-size: 0.85rem; margin-bottom: 15px; }
+        .link-button { background: none; color: #A0A0A0; font-size: 0.85rem; font-weight: normal; margin-top: 15px; }
+        .link-button:hover { background: none; color: #00E5FF; transform: none; }
     </style>
 </head>
 <body>
@@ -26,21 +30,65 @@
         {% if error %}
         <div class="error">{{ error }}</div>
         {% endif %}
-
-        <form method="POST" action="{{ url_for('register' if mode == 'register' else 'login') }}">
-<input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-            <input type="text" name="username" placeholder="Usuario" required autocomplete="off">
-            <input type="password" name="password" maxlength="256" {% if mode == 'register' %}minlength="12"{% endif %} placeholder="Contraseña" required>
-            
-            <button type="submit">
-                {{ 'Crear cuenta' if mode == 'register' else 'Entrar' }}
-            </button>
-        </form>
+        {% if info %}
+        <div class="info">{{ info }}</div>
+        {% endif %}
 
         {% if mode == 'login' %}
-            <a href="{{ url_for('register') }}" class="toggle-link">¿No tenés cuenta? Registrate acá</a>
+        <form method="POST" action="{{ url_for('login') }}">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <input type="text" name="username" placeholder="Usuario o mail" required autocomplete="username" maxlength="254">
+            <input type="password" name="password" maxlength="256" placeholder="Contraseña" required autocomplete="current-password">
+            <button type="submit">Entrar</button>
+        </form>
+        <a href="{{ url_for('forgot_password') }}" class="toggle-link">¿Olvidaste tu contraseña?</a>
+        <a href="{{ url_for('register') }}" class="toggle-link">¿No tenés cuenta? Registrate acá</a>
+
+        {% elif mode == 'register' %}
+        <form method="POST" action="{{ url_for('register') }}">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <input type="text" name="username" placeholder="Nombre de usuario" required autocomplete="username"
+                   minlength="3" maxlength="30" pattern="[A-Za-z0-9_.]{3,30}" value="{{ (form or {}).get('username', '') }}"
+                   title="Entre 3 y 30 caracteres: letras, números, punto o guion bajo">
+            <input type="email" name="email" placeholder="Mail" required autocomplete="email" maxlength="254" value="{{ (form or {}).get('email', '') }}">
+            <input type="password" name="password" minlength="12" maxlength="256" placeholder="Contraseña (mínimo 12)" required autocomplete="new-password">
+            <input type="password" name="password_confirm" minlength="12" maxlength="256" placeholder="Repetir contraseña" required autocomplete="new-password">
+            <button type="submit">Crear cuenta</button>
+        </form>
+        <a href="{{ url_for('login') }}" class="toggle-link">¿Ya tenés cuenta? Iniciá sesión</a>
+
+        {% elif mode == 'forgot' %}
+        <p class="hint">Ingresá el mail de tu cuenta y te mandamos un link para elegir una contraseña nueva.</p>
+        <form method="POST" action="{{ url_for('forgot_password') }}">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <input type="email" name="email" placeholder="Mail" required autocomplete="email" maxlength="254">
+            <button type="submit">Enviar link</button>
+        </form>
+        <a href="{{ url_for('login') }}" class="toggle-link">Volver a iniciar sesión</a>
+
+        {% elif mode == 'reset' %}
+        <p class="hint">Elegí tu nueva contraseña.</p>
+        <form method="POST">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <input type="password" name="password" minlength="12" maxlength="256" placeholder="Nueva contraseña (mínimo 12)" required autocomplete="new-password">
+            <input type="password" name="password_confirm" minlength="12" maxlength="256" placeholder="Repetir contraseña" required autocomplete="new-password">
+            <button type="submit">Guardar contraseña</button>
+        </form>
+
+        {% elif mode == 'add_email' %}
+        <p class="hint">Para poder recuperar tu cuenta, asociá un mail. Te vamos a mandar un link para confirmarlo.</p>
+        <form method="POST" action="{{ url_for('add_email') }}">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <input type="email" name="email" placeholder="Mail" required autocomplete="email" maxlength="254">
+            <button type="submit">Guardar mail</button>
+        </form>
+        <form method="POST" action="{{ url_for('logout') }}">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <button type="submit" class="link-button">Cerrar sesión</button>
+        </form>
+
         {% else %}
-            <a href="{{ url_for('login') }}" class="toggle-link">¿Ya tenés cuenta? Iniciá sesión</a>
+        <a href="{{ url_for('login') }}" class="toggle-link">Ir a iniciar sesión</a>
         {% endif %}
     </div>
 </body>

@@ -28,7 +28,7 @@ def configure_security(app):
         data = request.get_json() if request.is_json else request.form
         if not hasattr(data, 'get'):
             abort(400)
-        limits = {'username': 50, 'password': 256, 'title': 200, 'titulo': 200,
+        limits = {'username': 254, 'password': 256, 'password_confirm': 256, 'email': 254, 'title': 200, 'titulo': 200,
                   'poster_path': 200, 'poster': 500, 'platform': 50,
                   'opinion': 10000, 'query': 200, 'imdb_score': 10, 'date_watched': 10}
         for key, length in limits.items():
@@ -89,6 +89,8 @@ def configure_security(app):
     def apply_limits():
         for endpoint in ('login', 'register'):
             app.view_functions[endpoint] = limiter.limit('10 per minute', methods=['POST'])(app.view_functions[endpoint])
+        for endpoint in ('forgot_password', 'resend_verify', 'reset_password', 'add_email'):
+            app.view_functions[endpoint] = limiter.limit('5 per minute', methods=['POST'])(app.view_functions[endpoint])
         app.view_functions['oracle'] = limiter.limit(
             '5 per minute', methods=['POST'],
             key_func=lambda: str(session.get('user_id') or get_remote_address()),

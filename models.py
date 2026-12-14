@@ -8,6 +8,8 @@ class User(db.Model):
     id = db.Column(db.Integer, primary_key=True)
     username = db.Column(db.String(50), unique=True, nullable=False)
     password_hash = db.Column(db.String(256), nullable=False)
+    email = db.Column(db.String(254), unique=True, nullable=True)
+    email_verified = db.Column(db.Boolean, default=False, nullable=False)
 
     movies = db.relationship('Movie', backref='owner', lazy=True)
 
@@ -57,3 +59,21 @@ class OracleShown(db.Model):
     user_id = db.Column(db.Integer, db.ForeignKey('user.id'), nullable=False)
     tmdb_id = db.Column(db.Integer, nullable=False)
     title = db.Column(db.String(200), nullable=False)
+
+
+USER_COLUMNS = {
+    'email': 'VARCHAR(254)',
+    'email_verified': 'BOOLEAN NOT NULL DEFAULT FALSE',
+}
+
+
+def ensure_schema():
+    inspector = db.inspect(db.engine)
+    if 'user' not in inspector.get_table_names():
+        return
+    existing = {c['name'] for c in inspector.get_columns('user')}
+    with db.engine.begin() as conn:
+        for name, ddl in USER_COLUMNS.items():
+            if name not in existing:
+                conn.execute(db.text(f'ALTER TABLE "user" ADD COLUMN {name} {ddl}'))
+        conn.execute(db.text('CREATE UNIQUE INDEX IF NOT EXISTS ix_user_email ON "user" (email)'))

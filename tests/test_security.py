@@ -29,7 +29,8 @@ class SecurityTests(unittest.TestCase):
 
     def register(self):
         return self.client.post('/register', data={'csrf_token': self.token('/register'),
-                                'username': 'tester', 'password': 'long-password-123'})
+                                'username': 'tester', 'email': 'tester@example.com',
+                                'password': 'long-password-123', 'password_confirm': 'long-password-123'})
 
     def test_csrf_and_validation(self):
         self.assertEqual(self.client.post('/').status_code, 400)

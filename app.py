@@ -1,7 +1,9 @@
 from flask import Flask, render_template, request, redirect, url_for, session, send_from_directory, Response, jsonify
-from models import db, Movie, User, OracleBlacklist, OracleShown
+from models import db, Movie, User, OracleBlacklist, OracleShown, ensure_schema
 from tmdb_helper import search_movie, get_movie_details, get_imdb_rating, get_movie_keywords
 import oracle_helper
+import mailer
+import re
 import os
 import csv
 from io import StringIO
@@ -33,8 +35,9 @@ db.init_app(app)
 with app.app_context():
     try:
         db.create_all()
-    except Exception:
-        pass
+        ensure_schema()
+    except Exception as e:
+        app.logger.error(json.dumps({'event': 'schema_error', 'error': type(e).__name__}))
 
 # --- RUTAS PWA ---
 @app.route('/manifest.json')
@@ -60,6 +63,64 @@ def health():
     return jsonify(body), 200 if db_ok else 503
 
 # --- AUTENTICACIÓN Y REGISTRO ---
+USERNAME_RE = re.compile(r'^[A-Za-z0-9_.]{3,30}$')
+EMAIL_RE = re.compile(r'^[^@\s]+@[^@\s]+\.[^@\s]+$')
+
+
+def app_url():
+    return (os.getenv('APP_URL') or request.host_url).rstrip('/')
+
+
+def find_user(identifier):
+    identifier = identifier.strip().lower()
+    if '@' in identifier:
+        return User.query.filter(User.email == identifier).first()
+    return User.query.filter(db.func.lower(User.username) == identifier).first()
+
+
+def start_session(user):
+    session.clear()
+    session['user_id'] = user.id
+    session['username'] = user.username
+    session['needs_email'] = not user.email
+    session['email_pending'] = bool(user.email) and not user.email_verified
+    session.permanent = True
+
+
+def send_verify_mail(user):
+    link = f"{app_url()}{url_for('verify_email', token=mailer.make_verify_token(app.secret_key, user))}"
+    return mailer.send(
+        user.email, 'Confirmá tu mail en Mobatai Vault',
+        f"Hola {user.username}!\n\nGracias por sumarte a Mobatai Vault.\n"
+        f"Confirmá tu mail entrando a este link (vence en 7 días):\n{link}\n\n"
+        "Si no fuiste vos, ignorá este mensaje.")
+
+
+def send_reset_mail(user):
+    link = f"{app_url()}{url_for('reset_password', token=mailer.make_reset_token(app.secret_key, user))}"
+    return mailer.send(
+        user.email, 'Restablecer tu contraseña de Mobatai Vault',
+        f"Hola {user.username}!\n\nPediste restablecer tu contraseña.\n"
+        f"Entrá a este link para elegir una nueva (vence en 1 hora y sirve una sola vez):\n{link}\n\n"
+        "Si no lo pediste, ignorá este mensaje: tu contraseña no cambia.")
+
+
+def validar_registro(username, email, password, password_confirm):
+    if not USERNAME_RE.match(username):
+        return 'El usuario debe tener entre 3 y 30 caracteres: letras, números, punto o guion bajo.'
+    if not EMAIL_RE.match(email) or len(email) > 254:
+        return 'Ingresá un mail válido.'
+    if len(password or '') < 12:
+        return 'La contraseña debe tener al menos 12 caracteres.'
+    if password != password_confirm:
+        return 'Las contraseñas no coinciden.'
+    if User.query.filter(db.func.lower(User.username) == username.lower()).first():
+        return 'Ese nombre de usuario ya está en uso. Elegí otro.'
+    if User.query.filter(User.email == email).first():
+        return 'Ya existe una cuenta con ese mail. Iniciá sesión o restablecé tu contraseña.'
+    return None
+
+
 @app.route('/', methods=['GET', 'POST'])
 def login():
     if session.get('user_id'):
@@ -67,19 +128,11 @@ def login():
 
     error = None
     if request.method == 'POST':
-        username_input = request.form.get('username', '').strip()
-        password = request.form.get('password')
-
-        user = User.query.filter(db.func.lower(User.username) == username_input.lower()).first()
-
-        if user and user.check_password(password):
-            session.clear()
-            session['user_id'] = user.id
-            session['username'] = user.username
-            session.permanent = True
+        user = find_user(request.form.get('username', ''))
+        if user and user.check_password(request.form.get('password')):
+            start_session(user)
             return redirect(url_for('index'))
-        else:
-            error = "Usuario o contraseña incorrectos"
+        error = "Usuario/mail o contraseña incorrectos"
 
     return render_template('login.html', error=error, mode='login')
 
@@ -89,26 +142,112 @@ def register():
         return redirect(url_for('index'))
 
     error = None
+    form = {}
     if request.method == 'POST':
-        username_input = request.form.get('username', '').strip()
-        password = request.form.get('password')
-
-        existe = User.query.filter(db.func.lower(User.username) == username_input.lower()).first()
-
-        if existe:
-            error = "El usuario ya existe. Elegí otro."
-        else:
-            nuevo_usuario = User(username=username_input)
-            nuevo_usuario.set_password(password)
+        form = {'username': request.form.get('username', '').strip(),
+                'email': request.form.get('email', '').strip().lower()}
+        error = validar_registro(form['username'], form['email'],
+                                 request.form.get('password'), request.form.get('password_confirm'))
+        if not error:
+            nuevo_usuario = User(username=form['username'], email=form['email'], email_verified=False)
+            nuevo_usuario.set_password(request.form.get('password'))
             db.session.add(nuevo_usuario)
             db.session.commit()
-
-            session.clear()
-            session['user_id'] = nuevo_usuario.id
-            session['username'] = nuevo_usuario.username
+            send_verify_mail(nuevo_usuario)
+            start_session(nuevo_usuario)
             return redirect(url_for('index'))
 
-    return render_template('login.html', error=error, mode='register')
+    return render_template('login.html', error=error, mode='register', form=form)
+
+@app.route('/verify/<token>')
+def verify_email(token):
+    data = mailer.read_verify_token(app.secret_key, token)
+    user = db.session.get(User, data['uid']) if data else None
+    if not user or user.email != data.get('email'):
+        return render_template('login.html', mode='message', error='El link de confirmación no es válido o venció.')
+    user.email_verified = True
+    db.session.commit()
+    if session.get('user_id') == user.id:
+        session['email_pending'] = False
+    return render_template('login.html', mode='message', info='¡Listo! Tu mail quedó confirmado.')
+
+@app.route('/verify/resend', methods=['POST'])
+def resend_verify():
+    user = db.session.get(User, session.get('user_id')) if session.get('user_id') else None
+    if not user:
+        return redirect(url_for('login'))
+    if user.email and not user.email_verified:
+        send_verify_mail(user)
+    return redirect(request.referrer or url_for('index'))
+
+@app.route('/forgot', methods=['GET', 'POST'])
+def forgot_password():
+    if request.method == 'POST':
+        email = request.form.get('email', '').strip().lower()
+        user = User.query.filter(User.email == email).first() if EMAIL_RE.match(email) else None
+        if user:
+            send_reset_mail(user)
+        app.logger.info(json.dumps({'event': 'password_reset_requested', 'found': bool(user)}))
+        return render_template('login.html', mode='message',
+                               info='Si ese mail está registrado, te mandamos un link para restablecer la contraseña. Revisá también spam.')
+    return render_template('login.html', mode='forgot')
+
+@app.route('/reset/<token>', methods=['GET', 'POST'])
+def reset_password(token):
+    data = mailer.read_reset_token(app.secret_key, token)
+    user = db.session.get(User, data['uid']) if data else None
+    if not user or user.password_hash[-16:] != data.get('ph'):
+        return render_template('login.html', mode='message', error='El link para restablecer la contraseña no es válido, ya se usó o venció.')
+    error = None
+    if request.method == 'POST':
+        password = request.form.get('password') or ''
+        if len(password) < 12:
+            error = 'La contraseña debe tener al menos 12 caracteres.'
+        elif password != request.form.get('password_confirm'):
+            error = 'Las contraseñas no coinciden.'
+        else:
+            user.set_password(password)
+            user.email_verified = True
+            db.session.commit()
+            session.clear()
+            return render_template('login.html', mode='message', info='Tu contraseña se actualizó. Ya podés iniciar sesión.')
+    return render_template('login.html', mode='reset', error=error)
+
+@app.route('/cuenta/email', methods=['GET', 'POST'])
+def add_email():
+    user = db.session.get(User, session.get('user_id')) if session.get('user_id') else None
+    if not user:
+        return redirect(url_for('login'))
+    if user.email:
+        session['needs_email'] = False
+        return redirect(url_for('index'))
+    error = None
+    if request.method == 'POST':
+        email = request.form.get('email', '').strip().lower()
+        if not EMAIL_RE.match(email) or len(email) > 254:
+            error = 'Ingresá un mail válido.'
+        elif User.query.filter(User.email == email).first():
+            error = 'Ese mail ya está asociado a otra cuenta.'
+        else:
+            user.email = email
+            user.email_verified = False
+            db.session.commit()
+            send_verify_mail(user)
+            start_session(user)
+            return redirect(url_for('index'))
+    return render_template('login.html', mode='add_email', error=error)
+
+@app.before_request
+def require_email():
+    uid = session.get('user_id')
+    if uid and 'needs_email' not in session:
+        user = db.session.get(User, uid)
+        if user:
+            session['needs_email'] = not user.email
+            session['email_pending'] = bool(user.email) and not user.email_verified
+    if session.get('needs_email') and request.endpoint not in (
+            'add_email', 'logout', 'static', 'manifest', 'sw', 'health'):
+        return redirect(url_for('add_email'))
 
 @app.route('/logout', methods=['POST'])
 def logout():

@@ -163,6 +163,15 @@
     </nav>
 
     <div class="container pb-5">
+        {% if session.get('email_pending') %}
+        <div class="alert alert-info d-flex flex-wrap align-items-center justify-content-between gap-2 py-2" style="font-size:0.85rem;">
+            <span>📧 Confirmá tu mail con el link que te enviamos (revisá spam).</span>
+            <form method="POST" action="{{ url_for('resend_verify') }}" class="m-0">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <button type="submit" class="btn btn-sm btn-outline-dark rounded-pill">Reenviar</button>
+            </form>
+        </div>
+        {% endif %}
         {% block content %}{% endblock %}
     </div>
 

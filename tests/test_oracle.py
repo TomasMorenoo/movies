@@ -37,7 +37,7 @@ class OracleLoggingTests(unittest.TestCase):
         with app.app_context():
             db.drop_all()
             db.create_all()
-            user = User(username='tester', password_hash='x')
+            user = User(username='tester', email='tester@example.com', password_hash='x')
             db.session.add(user)
             db.session.flush()
             for i in range(3):
