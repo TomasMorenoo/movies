@@ -731,6 +731,8 @@ def oracle():
         excluir_ids = existing_tmdb_ids | blacklist_ids | shown_ids | ya_mostradas_ids
 
         resultados_finales = []
+        directores_fav, actores_fav = oracle_helper.directores_y_actores_favoritos(mis_pelis)
+        afinidades = 0
         descartes = {'ya_en_boveda': 0, 'no_me_interesa': 0, 'oculta': 0, 'repetida': 0, 'sin_tmdb': 0}
         vistos_ids = set()
 
@@ -772,13 +774,16 @@ def oracle():
                     descartes[motivo] += 1
                 else:
                     vistos_ids.add(str(peli['id']))
+                    puntaje, motivos = oracle_helper.puntaje_afinidad(rec.get('potencial'), details, directores_fav, actores_fav)
+                    afinidades += len(motivos)
                     resultados_finales.append({
+                        '_puntaje': puntaje,
                         'titulo': display_title,
                         'original_title': rec['titulo'],
                         'poster': f"https://image.tmdb.org/t/p/w500{peli['poster_path']}" if peli.get('poster_path') else poster_fallback,
                         'sinopsis': peli.get('overview', 'Sin descripción disponible.'),
                         'fecha': peli.get('release_date', '').split('-')[0] if peli.get('release_date') else rec['anio'],
-                        'justificacion': rec['justificacion'],
+                        'justificacion': oracle_helper.corregir_director(rec['justificacion'], details),
                         'tmdb_id': peli['id'],
                         'imdb_score': None,
                         '_imdb_id': (details or {}).get('imdb_id'),
@@ -802,7 +807,9 @@ def oracle():
         for r in resultados_finales:
             r['imdb_score'] = notas_imdb.get(r.pop('_imdb_id', None))
 
-        regulares = [r for r in resultados_finales if not r['bonus']]
+        regulares = sorted((r for r in resultados_finales if not r['bonus']), key=lambda r: -(r.get('_puntaje') or 0))
+        for r in resultados_finales:
+            r.pop('_puntaje', None)
         bonus = [r for r in resultados_finales if r['bonus']]
         primero = regulares[:ORACLE_LOTE_1] + bonus[:1]
         segundo = regulares[ORACLE_LOTE_1:ORACLE_LOTE_1 + ORACLE_LOTE_2] + bonus[1:2]
@@ -815,7 +822,7 @@ def oracle():
 
         app.logger.info(json.dumps({'event': 'oracle_result', 'user_id': session['user_id'],
                                     'returned': len(primero), 'next_batch': len(segundo),
-                                    'discarded': descartes, 'tmdb_ms': tmdb_ms,
+                                    'discarded': descartes, 'affinity_boosts': afinidades, 'tmdb_ms': tmdb_ms,
                                     'total_ms': round((time.perf_counter() - started) * 1000)}))
         return jsonify({'success': True, 'peliculas': primero, 'siguientes': segundo})
 

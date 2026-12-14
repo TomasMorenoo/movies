@@ -239,6 +239,29 @@ class OracleExclusionTests(OracleBase):
         self.assertEqual(resultado['discarded']['repetida'], 2)
         self.assertEqual(resultado['next_batch'], 6)
 
+    def test_afinidad_reordena_por_director_favorito(self):
+        with app.app_context():
+            for m in Movie.query.all():
+                m.director = 'Denis Villeneuve'
+            db.session.commit()
+        contenido = dict(LLM_CONTENT)
+        contenido['recommendations'] = [{'title': t, 'original_title': t, 'year': '2000', 'director': 'X', 'why_it_fits': 'a', 'potential': p}
+                                        for t, p in (('Alta', 8), ('Media', 8), ('Baja', 6))]
+        resp = groq_response()
+        resp.json.return_value['choices'][0]['message']['content'] = json.dumps(contenido)
+        tmdb = lambda titulo, anio: {'id': abs(hash(titulo)) % 100000 + 1000, 'title': titulo, 'original_title': titulo,
+                                     'original_language': 'en', 'poster_path': None, 'overview': '', 'release_date': '2000-01-01'}
+        detalles = lambda tmdb_id: {'credits': {'crew': [{'job': 'Director', 'name': 'Denis Villeneuve' if tmdb_id == tmdb('Media', '')['id'] else 'Otro'}], 'cast': []}}
+        with patch('app.requests.post', return_value=resp), \
+             patch('app.oracle_helper.buscar_en_tmdb', side_effect=tmdb), \
+             patch('app.get_movie_details', side_effect=detalles), \
+             self.assertLogs(app.logger, level='INFO') as logs:
+            data = self.client.post('/dashboard/oracle', json={}).get_json()
+        self.assertEqual([p['original_title'] for p in data['peliculas'] if not p['bonus']], ['Media', 'Alta', 'Baja'])
+        self.assertNotIn('_puntaje', data['peliculas'][0])
+        resultado = [json.loads(r.split(':', 2)[2]) for r in logs.output if 'oracle_result' in r][0]
+        self.assertEqual(resultado['affinity_boosts'], 1)
+
     def test_ocultar_valida_el_payload(self):
         for body in ({'tmdb_ids': [1, 2], 'titulos': ['A']}, {'tmdb_ids': 'x', 'titulos': []},
                      {'tmdb_ids': list(range(21)), 'titulos': ['t'] * 21}):

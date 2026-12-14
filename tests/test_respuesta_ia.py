@@ -15,7 +15,7 @@ class RespuestaIATests(unittest.TestCase):
     def test_respuesta_valida_mantiene_formato(self):
         texto = json.dumps({'recommendations': [rec()], 'bonus': {**rec(title='M', original_title='M'), 'why_it_is_essential': 'clasico'}})
         todos = parsear_respuesta(texto, 3)
-        self.assertEqual(todos[0], {'titulo': 'Heat', 'anio': '1995', 'justificacion': 'Dir. Michael Mann. tension intensa', 'bonus': False})
+        self.assertEqual(todos[0], {'titulo': 'Heat', 'anio': '1995', 'justificacion': 'Dir. Michael Mann. tension intensa', 'bonus': False, 'potencial': None})
         self.assertTrue(todos[-1]['bonus'])
 
     def test_acepta_bloque_markdown(self):
