@@ -67,7 +67,7 @@ class AdminTests(unittest.TestCase):
         self.assertIn('otro@example.com', panel)
         self.assertIn('verificado', panel)
         self.assertIn('sin verificar', panel)
-        self.assertIn('1 vistas · 0 volver a ver · 0 watchlist · 0 aband.', panel)
+        self.assertIn('1 vistas · 0 volver a ver · 0 en lista · 0 aband.', panel)
         res = self.client.get('/admin/backup')
         self.assertIn('attachment', res.headers['Content-Disposition'])
         data = json.loads(res.data)

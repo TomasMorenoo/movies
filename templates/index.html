@@ -37,11 +37,15 @@
 
 {# volver_a_ver se calcula en el loop directamente #}
 
+{% set n_volver = peliculas|selectattr('rating', 'none')|rejectattr('abandoned')|list|length %}
+{% set n_aband = peliculas|selectattr('abandoned')|list|length %}
 <div class="row mb-4 px-2">
     <div class="col-4 px-1">
-        <div class="stat-card text-center p-3 h-100 shadow-sm d-flex flex-column justify-content-center">
-            <div class="stat-value mb-1">{{ stats.total }}</div>
-            <small class="text-muted text-uppercase fw-bold" style="font-size: 0.65rem; letter-spacing: 1px;">Películas vistas</small>
+        <div class="stat-card text-center p-3 h-100 shadow-sm d-flex flex-column justify-content-center" id="kpiTab"
+             data-coleccion="{{ stats.total }}|Películas vistas" data-volver="{{ n_volver }}|Volver a ver"
+             data-watchlist="{{ pendientes|length }}|En tu lista" data-abandonadas="{{ n_aband }}|Abandonadas">
+            <div class="stat-value mb-1" id="kpiTabValor">{{ stats.total }}</div>
+            <small class="text-muted text-uppercase fw-bold" id="kpiTabLabel" style="font-size: 0.65rem; letter-spacing: 1px;">Películas vistas</small>
         </div>
     </div>
     <div class="col-4 px-1">
@@ -82,22 +86,18 @@
         </button>
     </li>
     <li class="nav-item" role="presentation">
-        {% set n_volver = namespace(value=0) %}{% for p in peliculas %}{% if p.rating == None and not p.abandoned %}{% set n_volver.value = n_volver.value + 1 %}{% endif %}{% endfor %}
         <button class="nav-link fw-bold" id="volver-tab" data-bs-toggle="tab" data-bs-target="#volver" type="button" role="tab">
             Volver a ver
-            {% if n_volver.value > 0 %}<span class="badge bg-secondary rounded-pill ms-1" style="font-size:0.65rem;">{{ n_volver.value }}</span>{% endif %}
         </button>
     </li>
     <li class="nav-item" role="presentation">
         <button class="nav-link fw-bold" id="watchlist-tab" data-bs-toggle="tab" data-bs-target="#watchlist" type="button" role="tab">
-            Watchlist <span class="badge bg-secondary rounded-pill ms-1" style="font-size:0.65rem;">{{ pendientes|length }}</span>
+            Mi lista
         </button>
     </li>
     <li class="nav-item" role="presentation">
-        {% set n_aband = namespace(value=0) %}{% for p in peliculas %}{% if p.abandoned %}{% set n_aband.value = n_aband.value + 1 %}{% endif %}{% endfor %}
         <button class="nav-link fw-bold" id="abandonadas-tab" data-bs-toggle="tab" data-bs-target="#abandonadas" type="button" role="tab">
             Abandonadas
-            {% if n_aband.value > 0 %}<span class="badge bg-secondary rounded-pill ms-1" style="font-size:0.65rem;">{{ n_aband.value }}</span>{% endif %}
         </button>
     </li>
 </ul>
@@ -124,15 +124,10 @@
                             <div class="bg-dark text-danger px-2 py-1 fw-bold" style="font-size: 0.8rem;">❌ Abandonada</div>
                         </div>
                     {% elif movie.rating != None %}
-                        {% set bg_color = '#FF1744' %}{% set text_color = 'white' %}
-                        {% if movie.rating == 100 %}{% set bg_color = 'var(--accent)' %}{% set text_color = 'black' %}
-                        {% elif movie.rating >= 90 %}{% set bg_color = '#9D00FF' %}{% set text_color = 'white' %}
-                        {% elif movie.rating >= 75 %}{% set bg_color = '#00E676' %}{% set text_color = 'black' %}
-                        {% elif movie.rating >= 55 %}{% set bg_color = '#FFEA00' %}{% set text_color = 'black' %}
-                        {% elif movie.rating >= 35 %}{% set bg_color = '#FF9100' %}{% set text_color = 'black' %}{% endif %}
+                        {% set f = franja(movie.rating) %}{% set bg_color = f.color %}{% set text_color = f.texto %}
                         <div class="badge-score d-flex rounded overflow-hidden shadow" style="border: 1px solid rgba(0,0,0,0.8);">
                             <div class="bg-dark text-light px-2 py-1 d-flex align-items-center" style="font-size: 0.85rem;">★</div>
-                            <div class="px-2 py-1 fw-bold d-flex align-items-center" style="background-color: {{ bg_color }}; color: {{ text_color }}; font-size: 0.85rem;">{{ movie.rating }}</div>
+                            <div class="px-2 py-1 fw-bold d-flex align-items-center" style="background-color: {{ bg_color }}; color: {{ text_color }}; font-size: 0.85rem;" title="{{ f.nombre }}">{{ movie.rating }}</div>
                         </div>
                     {% endif %}
 
@@ -238,7 +233,7 @@
                 </div>
             </div>
             {% else %}
-            <div class="col-12"><div class="alert text-center border" style="background-color: var(--bg-card); color: var(--text-muted); border-color: rgba(255,255,255,0.1)!important;">Tu Watchlist está vacía.</div></div>
+            <div class="col-12"><div class="alert text-center border" style="background-color: var(--bg-card); color: var(--text-muted); border-color: rgba(255,255,255,0.1)!important;">Tu lista está vacía.</div></div>
             {% endfor %}
         </div>
     </div>
@@ -299,6 +294,15 @@
 
 <script>
 document.addEventListener("DOMContentLoaded", function() {
+    const kpiTab = document.getElementById('kpiTab');
+    document.querySelectorAll('#myTab button[data-bs-toggle="tab"]').forEach(btn => {
+        btn.addEventListener('shown.bs.tab', () => {
+            const [valor, label] = (kpiTab.dataset[btn.dataset.bsTarget.slice(1)] || '').split('|');
+            if (!label) return;
+            document.getElementById('kpiTabValor').textContent = valor;
+            document.getElementById('kpiTabLabel').textContent = label;
+        });
+    });
     const searchInput = document.getElementById('liveSearch');
     const sortSelect  = document.getElementById('sortSelect');
     const searchHint  = document.getElementById('searchHint');

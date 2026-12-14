@@ -25,7 +25,7 @@
         <thead>
           <tr>
             <th class="d-none d-sm-table-cell">#</th><th>Usuario</th><th>Mail</th><th class="text-center">Rol</th>
-            <th class="text-end" title="Vistas / Volver a ver / Watchlist / Abandonadas">Películas</th>
+            <th class="text-end" title="Vistas / Volver a ver / En lista / Abandonadas">Películas</th>
           </tr>
         </thead>
         <tbody>
@@ -43,7 +43,7 @@
             <td class="text-center">{% if u.is_root %}<span class="badge badge-root">root</span>{% else %}<span class="text-muted">usuario</span>{% endif %}</td>
             <td class="text-end">
               <span class="fw-bold">{{ total }}</span>
-              <div class="text-muted" style="font-size:0.75rem;">{{ vistas }} vistas · {{ volver }} volver a ver · {{ watchlist }} watchlist · {{ abandonadas }} aband.</div>
+              <div class="text-muted" style="font-size:0.75rem;">{{ vistas }} vistas · {{ volver }} volver a ver · {{ watchlist }} en lista · {{ abandonadas }} aband.</div>
             </td>
           </tr>
           {% endfor %}

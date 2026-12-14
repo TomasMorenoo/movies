@@ -35,7 +35,7 @@ class PromptInjectionTests(unittest.TestCase):
 
     def test_formato_normal_no_cambia(self):
         linea = oracle_helper._movie_line(peli(title='Se7en', director='David Fincher', genres='Crime, Thriller', rating=95))
-        self.assertEqual(linea, '- Se7en [Dir. David Fincher | Crime, Thriller] — Puntaje: 95/100')
+        self.assertEqual(linea, '- Se7en [Dir. David Fincher | Crime, Thriller] — Puntaje: 95/100 (Me encantó)')
 
 
 if __name__ == '__main__':

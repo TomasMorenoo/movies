@@ -94,12 +94,9 @@
                         <div class="info-tooltip-container">ⓘ
                             <div class="info-tooltip-content text-start">
                                 <strong class="d-block mb-2 text-white border-bottom border-secondary pb-1">Escala de Mobatai Vault:</strong>
-                                <div class="mb-1"><span class="color-box" style="background:var(--accent);"></span><strong>100:</strong> Perfección Absoluta.</div>
-                                <div class="mb-1"><span class="color-box" style="background:#9D00FF;"></span><strong>90-99:</strong> Obra Maestra.</div>
-                                <div class="mb-1"><span class="color-box" style="background:#00E676;"></span><strong>75-89:</strong> Muy Buena / Excelente.</div>
-                                <div class="mb-1"><span class="color-box" style="background:#FFEA00;"></span><strong>55-74:</strong> Pasable / Buena.</div>
-                                <div class="mb-1"><span class="color-box" style="background:#FF9100;"></span><strong>35-54:</strong> Floja / Regular.</div>
-                                <div><span class="color-box" style="background:#FF1744;"></span><strong>0-34:</strong> Inmirable / Desastre.</div>
+                                {% for f in ESCALA %}
+                                <div class="{{ 'mb-1' if not loop.last }}"><span class="color-box" style="background:{{ f.color }};"></span><strong>{{ f.desde if f.desde == f.hasta else f.desde ~ '-' ~ f.hasta }}:</strong> {{ f.nombre }}.</div>
+                                {% endfor %}
                             </div>
                         </div>
                     </label>
@@ -113,7 +110,7 @@
 
                 <div class="d-flex gap-2 mt-3">
                     <button type="submit" name="action" value="vault" class="btn btn-light w-50 fw-bold rounded-pill" id="submitBtn" disabled>Guardar</button>
-                    <button type="submit" name="action" value="watchlist" class="btn btn-outline-info w-50 fw-bold rounded-pill" id="watchBtn" disabled formnovalidate>A Watchlist</button>
+                    <button type="submit" name="action" value="watchlist" class="btn btn-outline-info w-50 fw-bold rounded-pill" id="watchBtn" disabled formnovalidate>A la lista</button>
                 </div>
             </form>
         </div>

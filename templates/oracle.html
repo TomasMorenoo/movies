@@ -149,7 +149,7 @@
     let siguientes = [];
 
     const frases = [
-        "Revisando tu Watchlist para no repetir...",
+        "Revisando tu lista para no repetir...",
         "Buscando patrones en tus calificaciones...",
         "Descartando directores que abandonaste...",
         "Cruzando datos con la bóveda de TMDB...",
@@ -187,16 +187,16 @@
             });
             const data = await res.json();
             if (data.success) {
-                btn.innerHTML = '✅ En Watchlist';
+                btn.innerHTML = '✅ En tu lista';
                 btn.className = btn.className.replace('btn-info','btn-success').replace('btn-warning','btn-success');
             } else {
                 alert(data.error);
-                btn.innerHTML = '➕ Agregar a Watchlist';
+                btn.innerHTML = '➕ Agregar a la lista';
                 btn.disabled = false;
             }
         } catch(e) {
             alert('Error de conexión');
-            btn.innerHTML = '➕ Agregar a Watchlist';
+            btn.innerHTML = '➕ Agregar a la lista';
             btn.disabled = false;
         }
     }
@@ -232,7 +232,7 @@
               <p class="small mb-3 text-center" style="font-size:0.9rem;overflow-y:auto;max-height:160px;">${peli.sinopsis}</p>
               <button class="${btnColor} btn rounded-pill fw-bold shadow-lg px-4 mb-2"
                       data-action="save" data-id="${peli.tmdb_id}" data-title="${tituloSafe}" data-poster="${peli.poster}">
-                ➕ Agregar a Watchlist
+                ➕ Agregar a la lista
               </button>
               <button class="btn btn-outline-secondary rounded-pill px-3" style="font-size:0.75rem;"
                       data-action="discard" data-id="${peli.tmdb_id}" data-title="${tituloSafe}">

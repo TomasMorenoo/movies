@@ -3,7 +3,8 @@
 <style>
     /* ---- Base ---- */
     .stat-card  { background: var(--bg-card); border: 1px solid rgba(255,255,255,0.05); border-radius: 15px; }
-    .kpi-value  { color: var(--accent); font-weight: 700; font-size: 1.8rem; line-height: 1; }
+    .kpi-value  { color: var(--accent); font-weight: 700; font-size: 1.8rem; line-height: 1; white-space: nowrap; }
+    @media (min-width: 768px) and (max-width: 1199px) { .kpi-value { font-size: 1.4rem; } }
     .section-title { color: var(--text-muted); text-transform: uppercase; font-size: 0.68rem;
                      font-weight: 700; letter-spacing: 1.5px; margin-bottom: 1rem; }
 
@@ -62,8 +63,8 @@
 
     /* ---- KPIs mobile: 3 columnas en mobile, 6 en desktop ---- */
     @media (max-width: 575px) {
-        .kpi-value { font-size: 1.3rem; }
-        .kpi-col { flex: 0 0 33.333%; max-width: 33.333%; }
+        .kpi-value { font-size: 1.15rem; }
+        .kpi-col { flex: 0 0 25%; max-width: 25%; }
     }
 
     /* ---- Header mobile ---- */
@@ -84,12 +85,13 @@
         (stats.total_vistas,      'Vistas',        'var(--accent)'),
         (stats.promedio ~ '/100', 'Promedio',       'var(--accent)'),
         (stats.promedio_runtime ~ ' min', 'Duración Prom', '#00E676'),
-        (stats.rangos['90-99'] + stats.rangos['100'], 'Obras Maestras', '#9D00FF'),
-        (stats.total_abandonadas, 'Abandonadas',   '#FF1744'),
-        (stats.total_pendientes,  'Watchlist',      '#FF9100'),
+        (stats.rangos['100'],     'Obras Maestras', 'var(--accent)'),
+        (stats.rangos['85-99'],   'Te encantaron',  '#9D00FF'),
+        (stats.total_abandonadas, 'Abandonaste',   '#FF1744'),
+        (stats.total_pendientes,  'En lista',       '#FF9100'),
     ] %}
     {% for val, lbl, color in kpis %}
-    <div class="col-4 col-md-2 kpi-col">
+    <div class="col kpi-col">
         <div class="stat-card text-center p-2 p-md-3 h-100 d-flex flex-column justify-content-center shadow-sm">
             <div class="kpi-value" style="color:{{ color }};">{{ val }}</div>
             <small class="text-muted text-uppercase fw-bold" style="font-size:0.58rem; letter-spacing:1px;">{{ lbl }}</small>
@@ -263,14 +265,8 @@
         <div class="stat-card p-3 p-md-4 h-100 shadow-sm d-flex flex-column">
             <p class="section-title">⭐ Distribución de puntuaciones</p>
             {% if stats.total_calificadas > 0 %}
-            {% set dist = [
-                ('Perfección',   '100',   stats.rangos['100'],   'var(--accent)', '#000'),
-                ('Obra Maestra', '90–99', stats.rangos['90-99'], '#9D00FF',       '#fff'),
-                ('Muy buena',    '75–89', stats.rangos['75-89'], '#00E676',       '#000'),
-                ('Pasable',      '55–74', stats.rangos['55-74'], '#FFEA00',       '#000'),
-                ('Floja',        '35–54', stats.rangos['35-54'], '#FF9100',       '#000'),
-                ('Desastre',     '0–34',  stats.rangos['0-34'],  '#FF1744',       '#fff'),
-            ] %}
+            {% set dist = [] %}
+            {% for f in ESCALA %}{% set _ = dist.append((f.corto, f.clave.replace('-', '–'), stats.rangos[f.clave], f.color, f.texto)) %}{% endfor %}
             {% set max_dist = [stats.rangos.values()|max, 1]|max %}
             <div class="hbar-wrap">
             {% for label, rango, val, color, tcolor in dist %}

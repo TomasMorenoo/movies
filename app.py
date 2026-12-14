@@ -6,6 +6,7 @@ import oracle_helper
 import mailer
 import backup
 import imdb_refresh
+import escala
 from functools import wraps
 import re
 import os
@@ -32,6 +33,7 @@ if len(app.secret_key) < 32 or app.secret_key == 'fallback_dev_key_cambiar_en_pr
     raise RuntimeError('SECRET_KEY debe tener al menos 32 caracteres aleatorios')
 from security import configure_security
 configure_security(app)
+app.jinja_env.globals.update(franja=escala.franja, ESCALA=escala.FRANJAS)
 
 
 @app.before_request
@@ -458,15 +460,7 @@ def stats():
 
     promedio = round(sum(p.rating for p in calificadas) / len(calificadas)) if calificadas else 0
 
-    rangos = {'0-34': 0, '35-54': 0, '55-74': 0, '75-89': 0, '90-99': 0, '100': 0}
-    for p in calificadas:
-        r = p.rating
-        if r == 100: rangos['100'] += 1
-        elif r >= 90: rangos['90-99'] += 1
-        elif r >= 75: rangos['75-89'] += 1
-        elif r >= 55: rangos['55-74'] += 1
-        elif r >= 35: rangos['35-54'] += 1
-        else: rangos['0-34'] += 1
+    rangos = escala.contar(p.rating for p in calificadas)
 
     from collections import defaultdict
     por_mes = defaultdict(int)
