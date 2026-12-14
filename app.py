@@ -1,4 +1,4 @@
-from flask import Flask, render_template, request, redirect, url_for, session, send_from_directory, Response, jsonify, abort
+from flask import Flask, render_template, request, redirect, url_for, session, send_from_directory, Response, jsonify, abort, g
 import click
 from models import db, Movie, User, OracleBlacklist, OracleShown, ensure_schema
 from tmdb_helper import search_movie, get_movie_details, get_movie_keywords
@@ -31,6 +31,24 @@ if len(app.secret_key) < 32 or app.secret_key == 'fallback_dev_key_cambiar_en_pr
     raise RuntimeError('SECRET_KEY debe tener al menos 32 caracteres aleatorios')
 from security import configure_security
 configure_security(app)
+
+
+@app.before_request
+def _marcar_inicio():
+    g.t0 = time.perf_counter()
+
+
+@app.after_request
+def _log_acceso(response):
+    if not request.path.startswith('/static/') and hasattr(g, 't0'):
+        app.logger.info(json.dumps({
+            'event': 'http', 'method': request.method,
+            'path': request.url_rule.rule if request.url_rule else request.path,
+            'status': response.status_code,
+            'ms': round((time.perf_counter() - g.t0) * 1000, 1),
+        }))
+    return response
+
 app.config['SQLALCHEMY_DATABASE_URI'] = os.getenv('DATABASE_URL')
 app.config['SQLALCHEMY_TRACK_MODIFICATIONS'] = False
 

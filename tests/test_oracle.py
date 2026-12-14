@@ -59,7 +59,12 @@ class OracleLoggingTests(unittest.TestCase):
              patch('app.get_movie_details', return_value=None), \
              self.assertLogs(app.logger, level='INFO') as logs:
             result = self.client.post('/dashboard/oracle', json={'cantidad': 3})
-        return result, [json.loads(r.getMessage()) for r in logs.records]
+        todos = [json.loads(r.getMessage()) for r in logs.records]
+        self.assertEqual(todos[-1]['event'], 'http')
+        self.assertEqual(todos[-1]['path'], '/dashboard/oracle')
+        self.assertEqual(todos[-1]['status'], result.status_code)
+        self.assertIsInstance(todos[-1]['ms'], float)
+        return result, [l for l in todos if l['event'] != 'http']
 
     def test_logs_latency_status_and_tokens(self):
         result, logs = self.post_oracle(groq_response())

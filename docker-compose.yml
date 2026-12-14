@@ -26,9 +26,11 @@ services:
       - "5001:5000"
     environment:
       # URL dinámica para el VPS (fijate que acá dice @db en vez de localhost)
-      - DATABASE_URL=postgresql://${POSTGRES_USER}:${POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB}
+      - DATABASE_URL=postgresql://${APP_DB_USER:-${POSTGRES_USER}}:${APP_DB_PASSWORD:-${POSTGRES_PASSWORD}}@db:5432/${POSTGRES_DB}
     env_file:
       - .env
+    volumes:
+      - app_instance:/app/instance
     depends_on:
       db:
         condition: service_healthy
@@ -36,3 +38,4 @@ services:
 
 volumes:
   postgres_data:
+  app_instance:

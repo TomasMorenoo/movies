@@ -33,3 +33,17 @@ class HealthTests(unittest.TestCase):
 
 if __name__ == '__main__':
     unittest.main()
+
+
+class AccessLogTests(unittest.TestCase):
+    def test_log_de_acceso_no_expone_tokens(self):
+        import json
+        client = app.test_client()
+        with self.assertLogs(app.logger, level='INFO') as logs:
+            client.get('/reset/token-secreto-123')
+            client.get('/health')
+        eventos = [json.loads(r.getMessage()) for r in logs.records]
+        http = [e for e in eventos if e['event'] == 'http']
+        self.assertEqual(http[0]['path'], '/reset/<token>')
+        self.assertEqual(http[1], {**http[1], 'path': '/health', 'status': 200, 'method': 'GET'})
+        self.assertNotIn('token-secreto-123', ''.join(logs.output))
