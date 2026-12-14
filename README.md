@@ -11,6 +11,7 @@ veo al año y cómo las puntúo. Con el tiempo sumó búsqueda en TMDB, estadís
 y el Oráculo de recomendaciones con IA.
 
 **Producción:** https://movies.mobatai.com  
+**Health check:** https://movies.mobatai.com/health  
 **Repositorio:** https://github.com/TomasMorenoo/movies
 
 ## Funcionalidades

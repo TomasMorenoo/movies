@@ -10,11 +10,13 @@ import json
 import logging
 import time
 import requests
+from sqlalchemy import text
 from datetime import datetime
 
 load_dotenv()
 
 GROQ_MODEL = 'llama-3.3-70b-versatile'
+STARTED_AT = time.time()
 
 app = Flask(__name__)
 app.logger.setLevel(logging.INFO)
@@ -42,6 +44,20 @@ def manifest():
 @app.route('/sw.js')
 def sw():
     return send_from_directory('static', 'sw.js')
+
+@app.route('/health')
+def health():
+    started = time.perf_counter()
+    try:
+        db.session.execute(text('SELECT 1'))
+        db_ok = True
+    except Exception as e:
+        app.logger.error(json.dumps({'event': 'health_db_error', 'error': type(e).__name__}))
+        db_ok = False
+    body = {'status': 'ok' if db_ok else 'degraded', 'db': 'ok' if db_ok else 'error',
+            'uptime_s': round(time.time() - STARTED_AT),
+            'db_ms': round((time.perf_counter() - started) * 1000)}
+    return jsonify(body), 200 if db_ok else 503
 
 # --- AUTENTICACIÓN Y REGISTRO ---
 @app.route('/', methods=['GET', 'POST'])
