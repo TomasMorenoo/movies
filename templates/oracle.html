@@ -130,12 +130,12 @@
           🔮 Quiero más — Dame 5 nuevas
         </button>
         <button class="btn btn-outline-secondary rounded-pill px-4" style="font-size:0.85rem;"
-                onclick="location.reload()">Volver a empezar</button>
+                onclick="volverAEmpezar()">Volver a empezar</button>
       </div>
 
       <div class="mt-4 d-none" id="btn-restart-only">
         <button class="btn btn-outline-secondary rounded-pill px-4" style="font-size:0.85rem;"
-                onclick="location.reload()">Volver a empezar</button>
+                onclick="volverAEmpezar()">Volver a empezar</button>
       </div>
     </div>
 
@@ -339,6 +339,23 @@
         if (oracleCtrl) oracleCtrl.abort();
     });
 
+    async function ocultarMostradas() {
+        const vistas = allCards.filter(p => p.tmdb_id);
+        if (!vistas.length) return;
+        try {
+            await fetch("{{ url_for('oracle_ocultar') }}", {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json', 'X-CSRFToken': {{ csrf_token() | tojson }} },
+                body: JSON.stringify({ tmdb_ids: vistas.map(p => p.tmdb_id), titulos: vistas.map(p => p.titulo) })
+            });
+        } catch (_) {}
+    }
+
+    async function volverAEmpezar() {
+        await ocultarMostradas();
+        location.reload();
+    }
+
     async function consultarOraculo(cantidad, yaMostradas) {
         document.getElementById('loading-state').classList.remove('d-none');
         document.getElementById('loading-text').innerText = frases[0];
@@ -431,6 +448,7 @@
     // --- Segunda consulta (5 + 1 bonus, sin repetir nada) ---
     document.getElementById('btn-segunda').addEventListener('click', async () => {
         document.getElementById('btn-more-wrap').classList.add('d-none');
+        await ocultarMostradas();
         const data = await consultarOraculo(5, titulosMostrados);
         if (data.cancelled) {
             document.getElementById('btn-more-wrap').classList.remove('d-none');

@@ -17,7 +17,8 @@ import logging
 import time
 import requests
 from sqlalchemy import text
-from datetime import datetime
+from datetime import datetime, timedelta
+from concurrent.futures import ThreadPoolExecutor
 
 load_dotenv()
 
@@ -677,8 +678,7 @@ def oracle():
     ya_mostradas = request.json.get('ya_mostradas', []) if request.is_json else []
     ya_mostradas_ids = {str(i) for i in request.json.get('ya_mostradas_ids', [])} if request.is_json else set()
 
-    blacklist = OracleBlacklist.query.filter_by(user_id=session['user_id']).all()
-    shown = OracleShown.query.filter_by(user_id=session['user_id']).all()
+    blacklist, shown = exclusiones_vigentes(session['user_id'])
 
     calificadas = [p for p in mis_pelis if p.rating is not None and not p.is_watchlist and not p.abandoned]
     top_perfil, kw_evita = oracle_helper.build_taste_profile(calificadas)
@@ -737,14 +737,22 @@ def oracle():
 
         resultados_finales = []
 
-        for rec in todos:
+        def enriquecer(rec):
             peli = oracle_helper.buscar_en_tmdb(rec['titulo'], rec['anio'])
+            if not peli or str(peli['id']) in excluir_ids:
+                return peli, None
+            return peli, get_movie_details(peli['id'])
 
+        t_tmdb = time.perf_counter()
+        with ThreadPoolExecutor(max_workers=min(8, len(todos) or 1)) as pool:
+            encontrados = list(pool.map(enriquecer, todos))
+        tmdb_ms = round((time.perf_counter() - t_tmdb) * 1000)
+
+        for rec, (peli, details) in zip(todos, encontrados):
             poster_fallback = '/static/mbvault-512.png'
             es_bonus = rec.get('bonus', False)
 
             if peli:
-                details = get_movie_details(peli['id'])
                 orig_lang = peli.get('original_language', '')
                 if orig_lang in ('en', 'es'):
                     display_title = peli.get('original_title') or peli.get('title')
@@ -787,15 +795,8 @@ def oracle():
         if not regulares:
             return jsonify({'error': "El Oráculo no encontró nada nuevo esta vez (probablemente repitió algo que ya viste o descartaste). Probá de nuevo."})
 
-        ya_guardados = {s.tmdb_id for s in shown}
-        for r in finales:
-            if r['tmdb_id'] and r['tmdb_id'] not in ya_guardados:
-                db.session.add(OracleShown(user_id=session['user_id'], tmdb_id=r['tmdb_id'], title=r['titulo']))
-                ya_guardados.add(r['tmdb_id'])
-        db.session.commit()
-
         app.logger.info(json.dumps({'event': 'oracle_result', 'user_id': session['user_id'],
-                                    'returned': len(finales),
+                                    'returned': len(finales), 'tmdb_ms': tmdb_ms,
                                     'total_ms': round((time.perf_counter() - started) * 1000)}))
         return jsonify({'success': True, 'peliculas': finales})
 
@@ -807,13 +808,25 @@ def oracle():
         app.logger.error(json.dumps(log))
         return jsonify({'error': mensaje_error_oracle(e, log['status'])}), 502
 
+DIAS_DESCARTADA = 60
+DIAS_OCULTA = 7
+
+
+def exclusiones_vigentes(user_id):
+    ahora = datetime.utcnow()
+    blacklist = OracleBlacklist.query.filter(OracleBlacklist.user_id == user_id,
+                                             OracleBlacklist.created_at >= ahora - timedelta(days=DIAS_DESCARTADA)).all()
+    shown = OracleShown.query.filter(OracleShown.user_id == user_id,
+                                     OracleShown.created_at >= ahora - timedelta(days=DIAS_OCULTA)).all()
+    return blacklist, shown
+
+
 @app.route('/dashboard/oracle/prompt')
 def oracle_prompt():
     if not session.get('user_id'):
         return jsonify({'error': 'Sesión expirada'})
     mis_pelis = Movie.query.filter_by(user_id=session['user_id']).all()
-    blacklist = OracleBlacklist.query.filter_by(user_id=session['user_id']).all()
-    shown = OracleShown.query.filter_by(user_id=session['user_id']).all()
+    blacklist, shown = exclusiones_vigentes(session['user_id'])
 
     calificadas = [p for p in mis_pelis if p.rating is not None and not p.is_watchlist and not p.abandoned]
     top_perfil, kw_evita = oracle_helper.build_taste_profile(calificadas)
@@ -832,9 +845,35 @@ def oracle_discard():
     tmdb_id = data.get('tmdb_id')
     titulo = data.get('titulo')
     existe = OracleBlacklist.query.filter_by(user_id=session['user_id'], tmdb_id=tmdb_id).first()
-    if not existe:
+    if existe:
+        existe.created_at = datetime.utcnow()
+    else:
         db.session.add(OracleBlacklist(user_id=session['user_id'], tmdb_id=tmdb_id, title=titulo))
-        db.session.commit()
+    db.session.commit()
+    return jsonify({'success': True})
+
+
+@app.route('/dashboard/oracle/ocultar', methods=['POST'])
+def oracle_ocultar():
+    if not session.get('user_id'):
+        return jsonify({'success': False, 'error': 'Sesión expirada'})
+    data = request.get_json(silent=True) or {}
+    ids, titulos = data.get('tmdb_ids', []), data.get('titulos', [])
+    if not isinstance(ids, list) or not isinstance(titulos, list) or len(ids) != len(titulos) or len(ids) > 20:
+        abort(400)
+    existentes = {s.tmdb_id: s for s in OracleShown.query.filter_by(user_id=session['user_id']).all()}
+    ahora = datetime.utcnow()
+    for tmdb_id, titulo in zip(ids, titulos):
+        try:
+            tmdb_id = int(tmdb_id)
+        except (TypeError, ValueError):
+            continue
+        if tmdb_id in existentes:
+            existentes[tmdb_id].created_at = ahora
+        else:
+            existentes[tmdb_id] = OracleShown(user_id=session['user_id'], tmdb_id=tmdb_id, title=str(titulo)[:200])
+            db.session.add(existentes[tmdb_id])
+    db.session.commit()
     return jsonify({'success': True})
 
 @app.route('/dashboard/oracle/add_watchlist', methods=['POST'])

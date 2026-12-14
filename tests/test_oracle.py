@@ -28,7 +28,7 @@ def groq_response(status=200):
     return resp
 
 
-class OracleLoggingTests(unittest.TestCase):
+class OracleBase(unittest.TestCase):
     def setUp(self):
         app.config['TESTING'] = True
         app.config['WTF_CSRF_ENABLED'] = False
@@ -65,6 +65,33 @@ class OracleLoggingTests(unittest.TestCase):
         self.assertEqual(todos[-1]['status'], result.status_code)
         self.assertIsInstance(todos[-1]['ms'], float)
         return result, [l for l in todos if l['event'] != 'http']
+
+
+class OracleLoggingTests(OracleBase):
+    def test_tmdb_en_paralelo_conserva_el_orden(self):
+        import time as _t
+        titulos = [r['title'] for r in LLM_CONTENT['recommendations']]
+
+        def lento(titulo, anio):
+            _t.sleep(0.3)
+            return {'id': abs(hash(titulo)) % 100000 + 1000, 'title': titulo, 'original_title': titulo,
+                    'original_language': 'en', 'poster_path': None, 'overview': '', 'release_date': '2000-01-01'}
+
+        with patch('app.requests.post', return_value=groq_response()), \
+             patch('app.oracle_helper.buscar_en_tmdb', side_effect=lento), \
+             patch('app.get_movie_details', return_value=None), \
+             self.assertLogs(app.logger, level='INFO') as logs:
+            t0 = _t.perf_counter()
+            result = self.client.post('/dashboard/oracle', json={'cantidad': 3})
+            dur = _t.perf_counter() - t0
+        data = result.get_json()
+        self.assertTrue(data['success'])
+        self.assertLess(dur, 1.0)
+        done = next(json.loads(r.getMessage()) for r in logs.records if 'oracle_result' in r.getMessage())
+        self.assertIn('tmdb_ms', done)
+        devueltos = [p['original_title'] for p in data['peliculas'] if not p['bonus']]
+        self.assertEqual(devueltos, [t for t in titulos if t in devueltos])
+        self.assertEqual(devueltos[:3], titulos[:3])
 
     def test_logs_latency_status_and_tokens(self):
         result, logs = self.post_oracle(groq_response())
@@ -110,3 +137,63 @@ class OracleLoggingTests(unittest.TestCase):
 
 if __name__ == '__main__':
     unittest.main()
+
+
+class OracleExclusionTests(OracleBase):
+    def ids_tmdb(self, titulo):
+        return abs(hash(titulo)) % 100000 + 1000
+
+    def envejecer(self, modelo, dias):
+        from datetime import datetime, timedelta
+        with app.app_context():
+            for fila in modelo.query.all():
+                fila.created_at = datetime.utcnow() - timedelta(days=dias)
+            db.session.commit()
+
+    def excluidas(self):
+        from app import exclusiones_vigentes
+        with app.app_context():
+            blacklist, shown = exclusiones_vigentes(self.user_id)
+            return {b.tmdb_id for b in blacklist}, {s.tmdb_id for s in shown}
+
+    def test_consultar_no_guarda_mostradas(self):
+        from models import OracleShown
+        self.post_oracle(groq_response())
+        with app.app_context():
+            self.assertEqual(OracleShown.query.count(), 0)
+
+    def test_no_me_interesa_dura_60_dias(self):
+        from models import OracleBlacklist
+        self.assertTrue(self.client.post('/dashboard/oracle/discard', json={'tmdb_id': 555, 'titulo': 'X'}).get_json()['success'])
+        self.assertEqual(self.excluidas()[0], {555})
+        self.envejecer(OracleBlacklist, 59)
+        self.assertEqual(self.excluidas()[0], {555})
+        self.envejecer(OracleBlacklist, 61)
+        self.assertEqual(self.excluidas()[0], set())
+        self.client.post('/dashboard/oracle/discard', json={'tmdb_id': 555, 'titulo': 'X'})
+        self.assertEqual(self.excluidas()[0], {555})
+
+    def test_volver_a_consultar_oculta_7_dias(self):
+        from models import OracleShown
+        res = self.client.post('/dashboard/oracle/ocultar', json={'tmdb_ids': [11, 12], 'titulos': ['A', 'B']})
+        self.assertTrue(res.get_json()['success'])
+        self.assertEqual(self.excluidas()[1], {11, 12})
+        self.envejecer(OracleShown, 6)
+        self.assertEqual(self.excluidas()[1], {11, 12})
+        self.envejecer(OracleShown, 8)
+        self.assertEqual(self.excluidas()[1], set())
+        self.client.post('/dashboard/oracle/ocultar', json={'tmdb_ids': [11], 'titulos': ['A']})
+        self.assertEqual(self.excluidas()[1], {11})
+        with app.app_context():
+            self.assertEqual(OracleShown.query.count(), 2)
+
+    def test_ocultadas_no_se_recomiendan(self):
+        titulo = 'Peli 0'
+        self.client.post('/dashboard/oracle/ocultar', json={'tmdb_ids': [self.ids_tmdb(titulo)], 'titulos': [titulo]})
+        result, _ = self.post_oracle(groq_response())
+        self.assertNotIn(titulo, [p['original_title'] for p in result.get_json()['peliculas']])
+
+    def test_ocultar_valida_el_payload(self):
+        for body in ({'tmdb_ids': [1, 2], 'titulos': ['A']}, {'tmdb_ids': 'x', 'titulos': []},
+                     {'tmdb_ids': list(range(21)), 'titulos': ['t'] * 21}):
+            self.assertEqual(self.client.post('/dashboard/oracle/ocultar', json=body).status_code, 400)

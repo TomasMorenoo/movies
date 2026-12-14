@@ -111,11 +111,11 @@ def build_historial(movies, blacklist, shown=None):
     lineas = [_movie_line(p) for p in movies]
 
     for b in blacklist:
-        lineas.append(f"- {limpiar(b.title)} — DESCARTADA POR EL USUARIO, NO RECOMENDAR NUNCA")
+        lineas.append(f"- {limpiar(b.title)} — DESCARTADA POR EL USUARIO, NO RECOMENDAR")
 
     if shown:
         for s in shown:
-            lineas.append(f"- {limpiar(s.title)} — YA RECOMENDADA EN UNA CONSULTA ANTERIOR, NO REPETIR")
+            lineas.append(f"- {limpiar(s.title)} — MOSTRADA HACE POCO, NO REPETIR")
 
     return "\n".join(lineas)
 

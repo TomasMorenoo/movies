@@ -56,12 +56,14 @@ class OracleBlacklist(db.Model):
     user_id = db.Column(db.Integer, db.ForeignKey('user.id'), nullable=False)
     tmdb_id = db.Column(db.Integer, nullable=False)
     title = db.Column(db.String(200), nullable=False)
+    created_at = db.Column(db.DateTime, default=datetime.utcnow)
 
 class OracleShown(db.Model):
     id = db.Column(db.Integer, primary_key=True)
     user_id = db.Column(db.Integer, db.ForeignKey('user.id'), nullable=False)
     tmdb_id = db.Column(db.Integer, nullable=False)
     title = db.Column(db.String(200), nullable=False)
+    created_at = db.Column(db.DateTime, default=datetime.utcnow)
 
 
 NEW_COLUMNS = {
@@ -74,6 +76,8 @@ NEW_COLUMNS = {
         'imdb_id': 'VARCHAR(20)',
         'imdb_updated_at': 'TIMESTAMP',
     },
+    'oracle_blacklist': {'created_at': 'TIMESTAMP'},
+    'oracle_shown': {'created_at': 'TIMESTAMP'},
 }
 
 
