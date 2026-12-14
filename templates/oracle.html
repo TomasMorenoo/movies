@@ -229,7 +229,7 @@
                  onerror="this.src='/static/mbvault-512.png'">
             <div class="hover-info position-absolute top-0 start-0 w-100 d-flex flex-column justify-content-center align-items-center p-4 text-white" style="height:420px!important;">
               <h4 class="fw-bold text-center" style="color:${hoverColor};">${peli.titulo} (${peli.fecha})</h4>
-              <p class="small mb-3 text-center" style="font-size:0.9rem;overflow-y:auto;max-height:160px;">${peli.sinopsis}</p>
+              <p class="small mb-3 text-center" style="font-size:0.85rem;overflow-y:auto;max-height:200px;"><span style="color:${labelColor};font-weight:700;">${labelText}</span><br>${peli.justificacion}</p>
               <button class="${btnColor} btn rounded-pill fw-bold shadow-lg px-4 mb-2"
                       data-action="save" data-id="${peli.tmdb_id}" data-title="${tituloSafe}" data-poster="${peli.poster}">
                 ➕ Agregar a la lista
@@ -244,7 +244,7 @@
               ${peli.imdb_score ? `<div class="text-center mb-1" style="font-size:0.78rem; color:#F5C518; font-weight:700;">IMDb ⭐ ${peli.imdb_score}</div>` : ''}
               <hr class="border-secondary">
               <p class="card-text small text-muted flex-grow-1">
-                <span style="color:${labelColor};">${labelText}</span><br>${peli.justificacion}
+                <span style="color:${labelColor};">🎬 De qué trata:</span><br>${peli.sinopsis}
               </p>
             </div>
           </div>

@@ -74,3 +74,15 @@ class DirectorTests(unittest.TestCase):
         self.assertEqual(oracle_helper.corregir_director('Dir. Ryan Gosling. Neo-noir tenso.', details),
                          'Dir. Nicolas Winding Refn. Neo-noir tenso.')
         self.assertEqual(oracle_helper.corregir_director('Dir. X. Algo.', None), 'Dir. X. Algo.')
+
+
+class ResumenTests(unittest.TestCase):
+    def test_corta_en_oracion_o_palabra(self):
+        corto = 'Un viaje espacial para salvar a la humanidad.'
+        self.assertEqual(oracle_helper.resumen_corto(corto), corto)
+        largo = 'Primera oración que cuenta de qué trata la película con bastante detalle. ' + 'x ' * 200
+        self.assertEqual(oracle_helper.resumen_corto(largo), 'Primera oración que cuenta de qué trata la película con bastante detalle.')
+        sin_punto = 'palabra ' * 60
+        r = oracle_helper.resumen_corto(sin_punto)
+        self.assertTrue(r.endswith('palabra…') and len(r) <= 231)
+        self.assertEqual(oracle_helper.resumen_corto(None), '')

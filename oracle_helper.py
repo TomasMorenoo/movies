@@ -173,6 +173,16 @@ def directores_y_actores_favoritos(movies, minimo=2):
     return ({d for d, n in directores.items() if n >= minimo}, {a for a, n in actores.items() if n >= minimo})
 
 
+def resumen_corto(texto, maximo=230):
+    texto = ' '.join((texto or '').split())
+    if len(texto) <= maximo:
+        return texto
+    corte = max(texto.rfind(p, 0, maximo + 1) for p in ('. ', '! ', '? '))
+    if corte >= 40:
+        return texto[:corte + 1]
+    return texto[:maximo].rsplit(' ', 1)[0].rstrip(',;:') + '…'
+
+
 def corregir_director(justificacion, details):
     crew = ((details or {}).get('credits') or {}).get('crew', [])
     nombres = [c['name'] for c in crew if c.get('job') == 'Director' and c.get('name')]

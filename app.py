@@ -798,7 +798,7 @@ def oracle():
                         'titulo': display_title,
                         'original_title': rec['titulo'],
                         'poster': f"https://image.tmdb.org/t/p/w500{peli['poster_path']}" if peli.get('poster_path') else poster_fallback,
-                        'sinopsis': peli.get('overview', 'Sin descripción disponible.'),
+                        'sinopsis': oracle_helper.resumen_corto(peli.get('overview') or (details or {}).get('overview')) or 'Sin descripción disponible.',
                         'fecha': peli.get('release_date', '').split('-')[0] if peli.get('release_date') else rec['anio'],
                         'justificacion': oracle_helper.corregir_director(rec['justificacion'], details),
                         'tmdb_id': peli['id'],
