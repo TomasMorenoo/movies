@@ -462,6 +462,11 @@
         await ocultarMostradas();
         allCards = siguientes;
         siguientes = [];
+        fetch("{{ url_for('oracle_registrar') }}", {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', 'X-CSRFToken': {{ csrf_token() | tojson }} },
+            body: JSON.stringify({ peliculas: allCards.filter(p => p.tmdb_id).map(p => ({ tmdb_id: p.tmdb_id, titulo: p.titulo, bonus: p.bonus })) })
+        }).catch(() => {});
         document.getElementById('results-title').innerText = 'Segunda visión del Oráculo';
         document.getElementById('results-subtitle').innerText = subtitulo(allCards, true);
         document.getElementById('btn-restart-only').classList.remove('d-none');

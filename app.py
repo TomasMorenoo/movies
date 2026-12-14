@@ -1,6 +1,6 @@
 from flask import Flask, render_template, request, redirect, url_for, session, send_from_directory, Response, jsonify, abort, g
 import click
-from models import db, Movie, User, OracleBlacklist, OracleShown, ensure_schema
+from models import db, Movie, User, OracleBlacklist, OracleShown, OracleRecommendation, ensure_schema
 from tmdb_helper import search_movie, get_movie_details, get_movie_keywords
 import oracle_helper
 import mailer
@@ -598,6 +598,7 @@ def save_movie():
             keywords=keywords_str, imdb_id=(details or {}).get('imdb_id'),
             imdb_updated_at=datetime.utcnow() if details else None
         )
+        marcar_origen_oraculo(nueva_peli)
         db.session.add(nueva_peli)
         db.session.commit()
 
@@ -809,6 +810,9 @@ def oracle():
         if not regulares:
             return jsonify({'error': "El Oráculo no encontró nada nuevo esta vez (probablemente repitió algo que ya viste o descartaste). Probá de nuevo."})
 
+        registrar_recomendaciones(session['user_id'], primero)
+        db.session.commit()
+
         app.logger.info(json.dumps({'event': 'oracle_result', 'user_id': session['user_id'],
                                     'returned': len(primero), 'next_batch': len(segundo),
                                     'discarded': descartes, 'tmdb_ms': tmdb_ms,
@@ -828,6 +832,38 @@ ORACLE_LOTE_2 = 5
 ORACLE_PEDIDAS = 12
 
 DIAS_DESCARTADA = 60
+DIAS_ORIGEN_ORACULO = 365
+
+
+def registrar_recomendaciones(user_id, pelis):
+    ahora = datetime.utcnow()
+    existentes = {r.tmdb_id: r for r in OracleRecommendation.query.filter_by(user_id=user_id).all()}
+    for p in pelis:
+        try:
+            tmdb_id = int(p.get('tmdb_id'))
+        except (TypeError, ValueError):
+            continue
+        rec = existentes.get(tmdb_id)
+        if rec:
+            rec.recommended_at = ahora
+            rec.bonus = bool(p.get('bonus'))
+        else:
+            existentes[tmdb_id] = OracleRecommendation(user_id=user_id, tmdb_id=tmdb_id, recommended_at=ahora,
+                                                       title=str(p.get('titulo') or '')[:200], bonus=bool(p.get('bonus')))
+            db.session.add(existentes[tmdb_id])
+
+
+def marcar_origen_oraculo(peli):
+    try:
+        tmdb_id = int(peli.tmdb_id)
+    except (TypeError, ValueError):
+        return
+    rec = OracleRecommendation.query.filter(
+        OracleRecommendation.user_id == peli.user_id, OracleRecommendation.tmdb_id == tmdb_id,
+        OracleRecommendation.recommended_at >= datetime.utcnow() - timedelta(days=DIAS_ORIGEN_ORACULO)).first()
+    if rec:
+        peli.from_oracle = True
+        peli.oracle_recommended_at = rec.recommended_at
 DIAS_OCULTA = 7
 
 
@@ -868,6 +904,18 @@ def oracle_discard():
         existe.created_at = datetime.utcnow()
     else:
         db.session.add(OracleBlacklist(user_id=session['user_id'], tmdb_id=tmdb_id, title=titulo))
+    db.session.commit()
+    return jsonify({'success': True})
+
+
+@app.route('/dashboard/oracle/registrar', methods=['POST'])
+def oracle_registrar():
+    if not session.get('user_id'):
+        return jsonify({'success': False, 'error': 'Sesión expirada'})
+    pelis = (request.get_json(silent=True) or {}).get('peliculas')
+    if not isinstance(pelis, list) or len(pelis) > 20 or not all(isinstance(p, dict) for p in pelis):
+        abort(400)
+    registrar_recomendaciones(session['user_id'], pelis)
     db.session.commit()
     return jsonify({'success': True})
 
@@ -948,6 +996,7 @@ def oracle_add_watchlist():
             is_watchlist=True,
             abandoned=False
         )
+        marcar_origen_oraculo(nueva_peli)
         db.session.add(nueva_peli)
         db.session.commit()
         return jsonify({'success': True})

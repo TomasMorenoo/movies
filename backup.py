@@ -2,11 +2,11 @@ import json
 import os
 from datetime import datetime
 
-from models import db, User, Movie, OracleBlacklist, OracleShown
+from models import db, User, Movie, OracleBlacklist, OracleShown, OracleRecommendation
 
 FORMAT = 'mobatai-vault-backup'
 VERSION = 1
-MODELS = [User, Movie, OracleBlacklist, OracleShown]
+MODELS = [User, Movie, OracleBlacklist, OracleShown, OracleRecommendation]
 
 
 class BackupInvalido(ValueError):
@@ -86,7 +86,7 @@ def parse(raw):
         parsed[table.name] = out
 
     user_ids = {u['id'] for u in parsed['user']}
-    for name in ('movie', 'oracle_blacklist', 'oracle_shown'):
+    for name in ('movie', 'oracle_blacklist', 'oracle_shown', 'oracle_recommendation'):
         if any(r['user_id'] not in user_ids for r in parsed[name]):
             raise BackupInvalido(f'{name}.user_id')
     if not parsed['user']:

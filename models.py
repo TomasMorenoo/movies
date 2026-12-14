@@ -46,6 +46,8 @@ class Movie(db.Model):
     keywords = db.Column(db.Text, nullable=True)
     imdb_id = db.Column(db.String(20), nullable=True)
     imdb_updated_at = db.Column(db.DateTime, nullable=True)
+    from_oracle = db.Column(db.Boolean, nullable=False, default=False)
+    oracle_recommended_at = db.Column(db.DateTime, nullable=True)
     created_at = db.Column(db.DateTime, default=datetime.utcnow, nullable=True)
 
     def __repr__(self):
@@ -65,6 +67,14 @@ class OracleShown(db.Model):
     title = db.Column(db.String(200), nullable=False)
     created_at = db.Column(db.DateTime, default=datetime.utcnow)
 
+class OracleRecommendation(db.Model):
+    id = db.Column(db.Integer, primary_key=True)
+    user_id = db.Column(db.Integer, db.ForeignKey('user.id'), nullable=False, index=True)
+    tmdb_id = db.Column(db.Integer, nullable=False)
+    title = db.Column(db.String(200), nullable=False)
+    bonus = db.Column(db.Boolean, nullable=False, default=False)
+    recommended_at = db.Column(db.DateTime, nullable=False, default=datetime.utcnow)
+
 
 NEW_COLUMNS = {
     'user': {
@@ -75,6 +85,8 @@ NEW_COLUMNS = {
     'movie': {
         'imdb_id': 'VARCHAR(20)',
         'imdb_updated_at': 'TIMESTAMP',
+        'from_oracle': 'BOOLEAN NOT NULL DEFAULT FALSE',
+        'oracle_recommended_at': 'TIMESTAMP',
     },
     'oracle_blacklist': {'created_at': 'TIMESTAMP'},
     'oracle_shown': {'created_at': 'TIMESTAMP'},
