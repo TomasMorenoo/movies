@@ -44,6 +44,8 @@ class Movie(db.Model):
     imdb_score = db.Column(db.String(10), nullable=True)
     runtime = db.Column(db.Integer, nullable=True)
     keywords = db.Column(db.Text, nullable=True)
+    imdb_id = db.Column(db.String(20), nullable=True)
+    imdb_updated_at = db.Column(db.DateTime, nullable=True)
     created_at = db.Column(db.DateTime, default=datetime.utcnow, nullable=True)
 
     def __repr__(self):
@@ -62,20 +64,29 @@ class OracleShown(db.Model):
     title = db.Column(db.String(200), nullable=False)
 
 
-USER_COLUMNS = {
-    'email': 'VARCHAR(254)',
-    'email_verified': 'BOOLEAN NOT NULL DEFAULT FALSE',
-    'is_root': 'BOOLEAN NOT NULL DEFAULT FALSE',
+NEW_COLUMNS = {
+    'user': {
+        'email': 'VARCHAR(254)',
+        'email_verified': 'BOOLEAN NOT NULL DEFAULT FALSE',
+        'is_root': 'BOOLEAN NOT NULL DEFAULT FALSE',
+    },
+    'movie': {
+        'imdb_id': 'VARCHAR(20)',
+        'imdb_updated_at': 'TIMESTAMP',
+    },
 }
 
 
 def ensure_schema():
     inspector = db.inspect(db.engine)
-    if 'user' not in inspector.get_table_names():
-        return
-    existing = {c['name'] for c in inspector.get_columns('user')}
+    tables = inspector.get_table_names()
     with db.engine.begin() as conn:
-        for name, ddl in USER_COLUMNS.items():
-            if name not in existing:
-                conn.execute(db.text(f'ALTER TABLE "user" ADD COLUMN {name} {ddl}'))
-        conn.execute(db.text('CREATE UNIQUE INDEX IF NOT EXISTS ix_user_email ON "user" (email)'))
+        for table, columns in NEW_COLUMNS.items():
+            if table not in tables:
+                continue
+            existing = {c['name'] for c in inspector.get_columns(table)}
+            for name, ddl in columns.items():
+                if name not in existing:
+                    conn.execute(db.text(f'ALTER TABLE "{table}" ADD COLUMN {name} {ddl}'))
+        if 'user' in tables:
+            conn.execute(db.text('CREATE UNIQUE INDEX IF NOT EXISTS ix_user_email ON "user" (email)'))

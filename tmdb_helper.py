@@ -4,7 +4,6 @@ from dotenv import load_dotenv
 
 load_dotenv()
 TMDB_API_KEY = os.getenv('TMDB_API_KEY')
-OMDB_API_KEY = os.getenv('OMDB_API_KEY')
 BASE_URL = 'https://api.themoviedb.org/3'
 
 def search_movie(query):
@@ -41,19 +40,3 @@ def get_movie_keywords(tmdb_id):
     except:
         pass
     return []
-
-def get_imdb_rating(imdb_id):
-    """Va a OMDb API a buscar el puntaje usando el tt1234567 de IMDb"""
-    if not imdb_id or not OMDB_API_KEY:
-        return None
-    url = f"https://www.omdbapi.com/?apikey={OMDB_API_KEY}&i={imdb_id}"
-    try:
-        response = requests.get(url, timeout=10)
-        if response.status_code == 200:
-            data = response.json()
-            rating = data.get('imdbRating')
-            if rating and rating != 'N/A':
-                return rating
-    except:
-        pass
-    return None

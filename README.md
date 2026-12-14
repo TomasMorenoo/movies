@@ -17,7 +17,7 @@ y el Oráculo de recomendaciones con IA.
 ## Funcionalidades
 
 - Registro / login con sesiones seguras.
-- Alta de películas con búsqueda en TMDB (póster, director, géneros, reparto, keywords) y puntaje IMDb vía OMDb.
+- Alta de películas con búsqueda en TMDB (póster, director, géneros, reparto, keywords) y puntaje IMDb desde el dataset oficial de IMDb.
 - Estados: vista, watchlist, abandonada, para re-ver.
 - Top 10, estadísticas y exportación.
 - Oráculo IA: análisis del perfil cinéfilo + recomendaciones + bonus, con exclusión de vistas/descartadas.
@@ -40,7 +40,7 @@ Navegador (PWA, Jinja + JS)
         │ HTTPS
         ▼
 Flask + Gunicorn (Docker) ──► Groq API (llama-3.3-70b-versatile)
-        │                 └─► TMDB / OMDb
+        │                 └─► TMDB · IMDb dataset (diario)
         ▼
 PostgreSQL 15 (Docker)
 ```
@@ -49,7 +49,8 @@ PostgreSQL 15 (Docker)
 |---|---|
 | `app.py` | Rutas, auth, CRUD, endpoint del Oráculo |
 | `oracle_helper.py` | Construcción de prompts y post-procesado de la respuesta IA |
-| `tmdb_helper.py` | Integración TMDB / OMDb |
+| `tmdb_helper.py` | Integración TMDB (póster, director, reparto, géneros, keywords) |
+| `imdb_refresh.py` | Descarga diaria del dataset de IMDb y actualización de puntajes |
 | `security.py` | CSRF, rate limiting, validación de entrada, headers |
 | `models.py` | Modelos SQLAlchemy |
 
@@ -83,6 +84,24 @@ Expone la app en el puerto `5001`.
 ```bash
 python -m unittest discover tests
 ```
+
+## Puntajes de IMDb
+
+- Al cargar una película (y en el Oráculo) la nota se busca en la copia local del dataset oficial de IMDb.
+- Todos los días a las 3 AM se descarga el dataset oficial de IMDb (`title.ratings.tsv.gz`), reemplaza al anterior
+  y actualiza el puntaje de todas las películas:
+
+```bash
+flask --app app refresh-imdb
+```
+
+Cron en el VPS:
+
+```
+0 3 * * * docker exec mobatai_vault flask --app app refresh-imdb >> $HOME/logs/mobatai_imdb.log 2>&1
+```
+
+Datos: IMDb Non-Commercial Datasets (uso personal y no comercial).
 
 ## Seguridad
 

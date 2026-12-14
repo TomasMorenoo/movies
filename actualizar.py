@@ -1,7 +1,8 @@
 from app import app
 from models import db, Movie
 from sqlalchemy import text
-from tmdb_helper import get_movie_details, get_imdb_rating
+from tmdb_helper import get_movie_details
+from imdb_refresh import nota as get_imdb_rating
 import time
 
 with app.app_context():

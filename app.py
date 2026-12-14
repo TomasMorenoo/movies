@@ -1,10 +1,11 @@
 from flask import Flask, render_template, request, redirect, url_for, session, send_from_directory, Response, jsonify, abort
 import click
 from models import db, Movie, User, OracleBlacklist, OracleShown, ensure_schema
-from tmdb_helper import search_movie, get_movie_details, get_imdb_rating, get_movie_keywords
+from tmdb_helper import search_movie, get_movie_details, get_movie_keywords
 import oracle_helper
 import mailer
 import backup
+import imdb_refresh
 from functools import wraps
 import re
 import os
@@ -284,6 +285,18 @@ def set_root_command(username, off):
     click.echo(f"{user.username}: root={'no' if off else 'si'}")
 
 
+@app.cli.command('refresh-imdb')
+@click.option('--dias', default=0, show_default=True, help='Solo películas actualizadas hace más de N días (0 = todas).')
+def refresh_imdb_command(dias):
+    try:
+        resumen = imdb_refresh.run(dias=dias)
+    except requests.RequestException as e:
+        app.logger.error(json.dumps({'event': 'imdb_refresh_error', 'error': type(e).__name__}))
+        raise click.ClickException('No se pudo descargar el dataset de IMDb.')
+    app.logger.info(json.dumps({'event': 'imdb_refresh', **resumen}))
+    click.echo(json.dumps(resumen, ensure_ascii=False))
+
+
 @app.route('/admin')
 @root_required
 def admin(user):
@@ -543,7 +556,7 @@ def save_movie():
 
             imdb_id = details.get('imdb_id')
             if imdb_id:
-                imdb_score = get_imdb_rating(imdb_id)
+                imdb_score = imdb_refresh.nota(imdb_id)
             runtime = details.get('runtime') or None
 
             kw_list = get_movie_keywords(tmdb_id)
@@ -555,7 +568,8 @@ def save_movie():
             rating=rating, platform=platform, opinion=opinion, date_watched=date_watched,
             director=director, genres=generos, cast=actores, imdb_score=imdb_score,
             is_watchlist=is_watchlist, abandoned=abandoned, runtime=runtime,
-            keywords=keywords_str
+            keywords=keywords_str, imdb_id=(details or {}).get('imdb_id'),
+            imdb_updated_at=datetime.utcnow() if details else None
         )
         db.session.add(nueva_peli)
         db.session.commit()
@@ -698,9 +712,6 @@ def oracle():
 
             if peli:
                 details = get_movie_details(peli['id'])
-                imdb_score = None
-                if details and details.get('imdb_id'):
-                    imdb_score = get_imdb_rating(details['imdb_id'])
                 orig_lang = peli.get('original_language', '')
                 if orig_lang in ('en', 'es'):
                     display_title = peli.get('original_title') or peli.get('title')
@@ -715,7 +726,8 @@ def oracle():
                         'fecha': peli.get('release_date', '').split('-')[0] if peli.get('release_date') else rec['anio'],
                         'justificacion': rec['justificacion'],
                         'tmdb_id': peli['id'],
-                        'imdb_score': imdb_score,
+                        'imdb_score': None,
+                        '_imdb_id': (details or {}).get('imdb_id'),
                         'bonus': es_bonus
                     })
             else:
@@ -730,6 +742,10 @@ def oracle():
                     'imdb_score': None,
                     'bonus': es_bonus
                 })
+
+        notas_imdb = imdb_refresh.notas(r.get('_imdb_id') for r in resultados_finales)
+        for r in resultados_finales:
+            r['imdb_score'] = notas_imdb.get(r.pop('_imdb_id', None))
 
         regulares = [r for r in resultados_finales if not r['bonus']][:cantidad]
         bonus = [r for r in resultados_finales if r['bonus']][:1]
@@ -821,7 +837,7 @@ def oracle_add_watchlist():
 
             imdb_id = details.get('imdb_id')
             if imdb_id:
-                imdb_score = get_imdb_rating(imdb_id)
+                imdb_score = imdb_refresh.nota(imdb_id)
 
         kw_list = get_movie_keywords(tmdb_id)
         keywords_str = ", ".join(kw_list) if kw_list else None
@@ -836,6 +852,8 @@ def oracle_add_watchlist():
             genres=generos,
             imdb_score=imdb_score,
             keywords=keywords_str,
+            imdb_id=(details or {}).get('imdb_id'),
+            imdb_updated_at=datetime.utcnow() if details else None,
             is_watchlist=True,
             abandoned=False
         )
