@@ -80,6 +80,23 @@ class OracleLoggingTests(unittest.TestCase):
         self.assertIn('no pudo interpretar', result.get_json()['error'])
         self.assertEqual(logs[-1]['event'], 'llm_invalid_output')
 
+    def test_timeout_de_groq_da_mensaje_claro(self):
+        import requests
+        with patch('app.requests.post', side_effect=requests.Timeout()), \
+             self.assertLogs(app.logger, level='ERROR') as logs:
+            result = self.client.post('/dashboard/oracle', json={'cantidad': 3})
+        self.assertEqual(result.status_code, 502)
+        self.assertIn('tardó demasiado', result.get_json()['error'])
+        self.assertIn('Timeout', logs.output[0])
+
+    def test_mensajes_por_tipo_de_falla(self):
+        import requests
+        from app import mensaje_error_oracle
+        self.assertIn('conectar con el servicio de IA', mensaje_error_oracle(requests.ConnectionError(), None))
+        self.assertIn('no está disponible', mensaje_error_oracle(requests.HTTPError(), 503))
+        self.assertIn('TMDB', mensaje_error_oracle(requests.Timeout(), 200))
+        self.assertIn('Intentá nuevamente', mensaje_error_oracle(ValueError(), 200))
+
     def test_logs_rate_limit(self):
         result, logs = self.post_oracle(groq_response(429))
         self.assertIn('saturado', result.get_json()['error'])

@@ -385,6 +385,19 @@ def edit_movie(id):
 
     return render_template('edit.html', peli=pelicula)
 
+def mensaje_error_oracle(e, groq_status):
+    if groq_status is None:
+        if isinstance(e, requests.Timeout):
+            return 'La IA tardó demasiado en responder. Probá de nuevo en un momento.'
+        if isinstance(e, requests.ConnectionError):
+            return 'No pudimos conectar con el servicio de IA. Probá de nuevo en unos minutos.'
+    elif groq_status >= 400:
+        return 'El servicio de IA no está disponible en este momento. Probá de nuevo en unos minutos.'
+    elif isinstance(e, requests.RequestException):
+        return 'No pudimos consultar el catálogo de películas (TMDB). Probá de nuevo en unos minutos.'
+    return 'No se pudieron obtener recomendaciones. Intentá nuevamente.'
+
+
 @app.route('/dashboard/oracle', methods=['GET', 'POST'])
 def oracle():
     if not session.get('user_id'):
@@ -528,7 +541,7 @@ def oracle():
         log['event'] = 'oracle_error'
         log['error'] = type(e).__name__
         app.logger.error(json.dumps(log))
-        return jsonify({'error': 'No se pudieron obtener recomendaciones. Intentá nuevamente.'}), 502
+        return jsonify({'error': mensaje_error_oracle(e, log['status'])}), 502
 
 @app.route('/dashboard/oracle/prompt')
 def oracle_prompt():

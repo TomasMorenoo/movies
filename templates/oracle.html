@@ -100,9 +100,15 @@
     </div>
 
     <!-- Cargando -->
-    <div id="loading-state" class="d-none mt-5">
+    <div id="loading-state" class="d-none mt-5" aria-live="polite">
       <div class="spinner-border text-info mb-3" style="width:3rem;height:3rem;" role="status"></div>
       <h4 id="loading-text" class="loading-pulse" style="color:var(--accent);">Despertando al Oráculo...</h4>
+      <p class="text-muted mb-3" style="font-size:0.85rem;">
+        Suele tardar entre 5 y 15 segundos · <span id="loading-elapsed">0s</span>
+      </p>
+      <button id="btn-cancelar" class="btn btn-outline-secondary rounded-pill px-4" style="font-size:0.85rem;">
+        Cancelar
+      </button>
     </div>
 
     <!-- Resultados -->
@@ -318,27 +324,59 @@
         }, { passive: true });
     }
 
+    const ORACLE_TIMEOUT_MS = 45000;
+    let oracleCtrl = null;
+
+    function mensajeHttp(res) {
+        if (res.redirected) return 'Tu sesión expiró. Volvé a iniciar sesión.';
+        if (res.status === 429) return 'Hiciste muchas consultas seguidas. Esperá un minuto y volvé a intentar.';
+        if (res.status === 400) return 'La página quedó desactualizada. Recargala y volvé a intentar.';
+        if (res.status >= 500) return 'El servidor está teniendo problemas. Probá de nuevo en unos minutos.';
+        return 'Algo salió mal. Probá de nuevo.';
+    }
+
+    document.getElementById('btn-cancelar').addEventListener('click', () => {
+        if (oracleCtrl) oracleCtrl.abort();
+    });
+
     async function consultarOraculo(cantidad, yaMostradas) {
         document.getElementById('loading-state').classList.remove('d-none');
+        document.getElementById('loading-text').innerText = frases[0];
+        const elapsed = document.getElementById('loading-elapsed');
+        const t0 = Date.now();
+        elapsed.innerText = '0s';
         let idx = 0;
         const interval = setInterval(() => {
             idx = (idx + 1) % frases.length;
             document.getElementById('loading-text').innerText = frases[idx];
         }, 2500);
+        const tick = setInterval(() => { elapsed.innerText = Math.round((Date.now() - t0) / 1000) + 's'; }, 1000);
+        oracleCtrl = new AbortController();
+        let timedOut = false;
+        const timeout = setTimeout(() => { timedOut = true; oracleCtrl.abort(); }, ORACLE_TIMEOUT_MS);
         try {
             const res = await fetch("{{ url_for('oracle') }}", {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json', 'X-CSRFToken': {{ csrf_token() | tojson }} },
-                body: JSON.stringify({ cantidad, ya_mostradas: yaMostradas, ya_mostradas_ids: idsMostrados })
+                body: JSON.stringify({ cantidad, ya_mostradas: yaMostradas, ya_mostradas_ids: idsMostrados }),
+                signal: oracleCtrl.signal
             });
-            const data = await res.json();
-            clearInterval(interval);
-            document.getElementById('loading-state').classList.add('d-none');
-            return data;
+            let data = null;
+            try { data = await res.json(); } catch(_) {}
+            if (data && (data.error || data.success)) return data;
+            return { error: mensajeHttp(res) };
         } catch(e) {
+            if (timedOut) return { error: 'El Oráculo tardó demasiado en responder. Probá de nuevo en un momento.' };
+            if (e.name === 'AbortError') return { cancelled: true };
+            return { error: navigator.onLine
+                ? 'No pudimos conectar con el servidor. Probá de nuevo.'
+                : 'Sin conexión a internet. Revisá tu red y volvé a intentar.' };
+        } finally {
             clearInterval(interval);
+            clearInterval(tick);
+            clearTimeout(timeout);
+            oracleCtrl = null;
             document.getElementById('loading-state').classList.add('d-none');
-            return null;
         }
     }
 
@@ -364,6 +402,10 @@
     document.getElementById('btn-consultar').addEventListener('click', async () => {
         document.getElementById('initial-state').classList.add('d-none');
         const data = await consultarOraculo(3, []);
+        if (data.cancelled) {
+            document.getElementById('initial-state').classList.remove('d-none');
+            return;
+        }
 
         document.getElementById('header-text').classList.add('d-none');
         document.getElementById('results-state').classList.remove('d-none');
@@ -372,6 +414,7 @@
             document.getElementById('cards-container').innerHTML =
                 `<div class="alert alert-danger w-100 text-center">${escapeHtml(data?.error || 'Error de conexión')}</div>`;
             document.getElementById('btn-more-wrap').classList.add('d-none');
+            document.getElementById('btn-restart-only').classList.remove('d-none');
             return;
         }
 
@@ -389,6 +432,10 @@
     document.getElementById('btn-segunda').addEventListener('click', async () => {
         document.getElementById('btn-more-wrap').classList.add('d-none');
         const data = await consultarOraculo(5, titulosMostrados);
+        if (data.cancelled) {
+            document.getElementById('btn-more-wrap').classList.remove('d-none');
+            return;
+        }
 
         if (!data || data.error) {
             document.getElementById('cards-container').innerHTML =
