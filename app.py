@@ -674,7 +674,7 @@ def oracle():
     if len(mis_pelis) < 3:
         return jsonify({'error': "El Oráculo necesita más datos. Agregá al menos 3 películas a tu bóveda."})
 
-    cantidad = int(request.json.get('cantidad', 3)) if request.is_json else 3
+    cantidad = ORACLE_PEDIDAS
     ya_mostradas = request.json.get('ya_mostradas', []) if request.is_json else []
     ya_mostradas_ids = {str(i) for i in request.json.get('ya_mostradas_ids', [])} if request.is_json else set()
 
@@ -736,6 +736,20 @@ def oracle():
         excluir_ids = existing_tmdb_ids | blacklist_ids | shown_ids | ya_mostradas_ids
 
         resultados_finales = []
+        descartes = {'ya_en_boveda': 0, 'no_me_interesa': 0, 'oculta': 0, 'repetida': 0, 'sin_tmdb': 0}
+        vistos_ids = set()
+
+        def motivo_descarte(tmdb_id):
+            tmdb_id = str(tmdb_id)
+            if tmdb_id in existing_tmdb_ids:
+                return 'ya_en_boveda'
+            if tmdb_id in blacklist_ids:
+                return 'no_me_interesa'
+            if tmdb_id in shown_ids or tmdb_id in ya_mostradas_ids:
+                return 'oculta'
+            if tmdb_id in vistos_ids:
+                return 'repetida'
+            return None
 
         def enriquecer(rec):
             peli = oracle_helper.buscar_en_tmdb(rec['titulo'], rec['anio'])
@@ -744,7 +758,7 @@ def oracle():
             return peli, get_movie_details(peli['id'])
 
         t_tmdb = time.perf_counter()
-        with ThreadPoolExecutor(max_workers=min(8, len(todos) or 1)) as pool:
+        with ThreadPoolExecutor(max_workers=min(16, len(todos) or 1)) as pool:
             encontrados = list(pool.map(enriquecer, todos))
         tmdb_ms = round((time.perf_counter() - t_tmdb) * 1000)
 
@@ -758,7 +772,11 @@ def oracle():
                     display_title = peli.get('original_title') or peli.get('title')
                 else:
                     display_title = peli.get('title')
-                if str(peli['id']) not in excluir_ids:
+                motivo = motivo_descarte(peli['id'])
+                if motivo:
+                    descartes[motivo] += 1
+                else:
+                    vistos_ids.add(str(peli['id']))
                     resultados_finales.append({
                         'titulo': display_title,
                         'original_title': rec['titulo'],
@@ -772,6 +790,7 @@ def oracle():
                         'bonus': es_bonus
                     })
             else:
+                descartes['sin_tmdb'] += 1
                 resultados_finales.append({
                     'titulo': rec['titulo'],
                     'original_title': rec['titulo'],
@@ -788,18 +807,19 @@ def oracle():
         for r in resultados_finales:
             r['imdb_score'] = notas_imdb.get(r.pop('_imdb_id', None))
 
-        regulares = [r for r in resultados_finales if not r['bonus']][:cantidad]
-        ids_regulares = {r['tmdb_id'] for r in regulares if r['tmdb_id']}
-        bonus = [r for r in resultados_finales if r['bonus'] and (not r['tmdb_id'] or r['tmdb_id'] not in ids_regulares)][:1]
-        finales = regulares + bonus
+        regulares = [r for r in resultados_finales if not r['bonus']]
+        bonus = [r for r in resultados_finales if r['bonus']]
+        primero = regulares[:ORACLE_LOTE_1] + bonus[:1]
+        segundo = regulares[ORACLE_LOTE_1:ORACLE_LOTE_1 + ORACLE_LOTE_2] + bonus[1:2]
 
         if not regulares:
             return jsonify({'error': "El Oráculo no encontró nada nuevo esta vez (probablemente repitió algo que ya viste o descartaste). Probá de nuevo."})
 
         app.logger.info(json.dumps({'event': 'oracle_result', 'user_id': session['user_id'],
-                                    'returned': len(finales), 'tmdb_ms': tmdb_ms,
+                                    'returned': len(primero), 'next_batch': len(segundo),
+                                    'discarded': descartes, 'tmdb_ms': tmdb_ms,
                                     'total_ms': round((time.perf_counter() - started) * 1000)}))
-        return jsonify({'success': True, 'peliculas': finales})
+        return jsonify({'success': True, 'peliculas': primero, 'siguientes': segundo})
 
     except Exception as e:
         if log['status'] is None:
@@ -808,6 +828,10 @@ def oracle():
         log['error'] = type(e).__name__
         app.logger.error(json.dumps(log))
         return jsonify({'error': mensaje_error_oracle(e, log['status'])}), 502
+
+ORACLE_LOTE_1 = 3
+ORACLE_LOTE_2 = 5
+ORACLE_PEDIDAS = 12
 
 DIAS_DESCARTADA = 60
 DIAS_OCULTA = 7

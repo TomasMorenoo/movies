@@ -180,6 +180,9 @@ Los titulos pueden estar en español o ingles, con o sin año.
 Si el titulo es parecido Y comparte director o elenco principal, asumi que es la misma pelicula y NO la recomiendes."""
 
 
+BONUS_CANDIDATOS = 4
+
+
 def build_json_prompt(historial_str, perfil_str, excluir_str, cantidad):
     return f"""Actua como un critico y curador cinefilo con criterio moderno y personalidad propia.
 
@@ -237,8 +240,8 @@ La respuesta DEBE seguir EXACTAMENTE este esquema JSON:
 }}
 
 REGLAS IMPORTANTES:
-- recommendations debe tener EXACTAMENTE {cantidad + 3} peliculas.
-- bonus debe tener EXACTAMENTE 3 peliculas candidatas, ordenadas de la mas recomendada a la menos (se mostrara solo la primera que el usuario no haya visto).
+- recommendations debe tener EXACTAMENTE {cantidad} peliculas, ordenadas de la que mejor encaja a la que menos.
+- bonus debe tener EXACTAMENTE {BONUS_CANDIDATOS} peliculas candidatas, distintas entre si y de recommendations, ordenadas de la mas recomendada a la menos.
 - NO repitas peliculas del historial.
 - NO recomiendes peliculas de la watchlist.
 - NO recomiendes peliculas abandonadas.
@@ -549,10 +552,10 @@ def parsear_respuesta(texto, cantidad):
     if not isinstance(parsed, dict) or not isinstance(parsed.get('recommendations'), list):
         raise RespuestaInvalida('schema')
 
-    todos = [i for i in (_a_item(r, 'why_it_fits', False) for r in parsed['recommendations'][:cantidad + 3]) if i]
+    todos = [i for i in (_a_item(r, 'why_it_fits', False) for r in parsed['recommendations'][:cantidad]) if i]
     if not todos:
         raise RespuestaInvalida('empty')
     bonus = parsed.get('bonus')
-    candidatos = bonus[:3] if isinstance(bonus, list) else [bonus]
+    candidatos = bonus[:BONUS_CANDIDATOS] if isinstance(bonus, list) else [bonus]
     todos.extend(i for i in (_a_item(b, 'why_it_is_essential', True) for b in candidatos) if i)
     return todos

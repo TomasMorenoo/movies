@@ -214,6 +214,31 @@ class OracleExclusionTests(OracleBase):
             data = self.client.post('/dashboard/oracle', json={'cantidad': 3}).get_json()
         self.assertEqual([p['original_title'] for p in data['peliculas'] if p['bonus']], ['Clasico'])
 
+    def test_una_consulta_arma_los_dos_lotes(self):
+        contenido = dict(LLM_CONTENT)
+        contenido['recommendations'] = [{'title': t, 'original_title': t, 'year': '2000', 'director': 'X', 'why_it_fits': 'a'}
+                                        for t in ['Vista 0', 'Peli 1', 'Peli 1'] + [f'Nueva {i}' for i in range(9)]]
+        contenido['bonus'] = [{'title': t, 'original_title': t, 'year': '1970', 'director': 'Y', 'why_it_is_essential': 'e'}
+                              for t in ('Nueva 0', 'Clasico A', 'Clasico B', 'Clasico C')]
+        resp = groq_response()
+        resp.json.return_value['choices'][0]['message']['content'] = json.dumps(contenido)
+        ficha = lambda i, t: {'id': i, 'title': t, 'original_title': t, 'original_language': 'en',
+                              'poster_path': None, 'overview': '', 'release_date': '2000-01-01'}
+        tmdb = lambda titulo, anio: ficha(100, titulo) if titulo == 'Vista 0' else ficha(abs(hash(titulo)) % 100000 + 1000, titulo)
+        with patch('app.requests.post', return_value=resp) as post, \
+             patch('app.oracle_helper.buscar_en_tmdb', side_effect=tmdb), \
+             patch('app.get_movie_details', return_value=None), \
+             self.assertLogs(app.logger, level='INFO') as logs:
+            data = self.client.post('/dashboard/oracle', json={}).get_json()
+        self.assertEqual(post.call_count, 1)
+        titulos = lambda lote: [p['original_title'] for p in lote]
+        self.assertEqual(titulos(data['peliculas']), ['Peli 1', 'Nueva 0', 'Nueva 1', 'Clasico A'])
+        self.assertEqual(titulos(data['siguientes']), ['Nueva 2', 'Nueva 3', 'Nueva 4', 'Nueva 5', 'Nueva 6', 'Clasico B'])
+        resultado = [json.loads(r.split(':', 2)[2]) for r in logs.output if 'oracle_result' in r][0]
+        self.assertEqual(resultado['discarded']['ya_en_boveda'], 1)
+        self.assertEqual(resultado['discarded']['repetida'], 2)
+        self.assertEqual(resultado['next_batch'], 6)
+
     def test_ocultar_valida_el_payload(self):
         for body in ({'tmdb_ids': [1, 2], 'titulos': ['A']}, {'tmdb_ids': 'x', 'titulos': []},
                      {'tmdb_ids': list(range(21)), 'titulos': ['t'] * 21}):
