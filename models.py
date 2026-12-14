@@ -10,6 +10,7 @@ class User(db.Model):
     password_hash = db.Column(db.String(256), nullable=False)
     email = db.Column(db.String(254), unique=True, nullable=True)
     email_verified = db.Column(db.Boolean, default=False, nullable=False)
+    is_root = db.Column(db.Boolean, default=False, nullable=False)
 
     movies = db.relationship('Movie', backref='owner', lazy=True)
 
@@ -64,6 +65,7 @@ class OracleShown(db.Model):
 USER_COLUMNS = {
     'email': 'VARCHAR(254)',
     'email_verified': 'BOOLEAN NOT NULL DEFAULT FALSE',
+    'is_root': 'BOOLEAN NOT NULL DEFAULT FALSE',
 }
 
 

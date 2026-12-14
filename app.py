@@ -1,8 +1,11 @@
-from flask import Flask, render_template, request, redirect, url_for, session, send_from_directory, Response, jsonify
+from flask import Flask, render_template, request, redirect, url_for, session, send_from_directory, Response, jsonify, abort
+import click
 from models import db, Movie, User, OracleBlacklist, OracleShown, ensure_schema
 from tmdb_helper import search_movie, get_movie_details, get_imdb_rating, get_movie_keywords
 import oracle_helper
 import mailer
+import backup
+from functools import wraps
 import re
 import os
 import csv
@@ -84,6 +87,7 @@ def start_session(user):
     session['username'] = user.username
     session['needs_email'] = not user.email
     session['email_pending'] = bool(user.email) and not user.email_verified
+    session['is_root'] = bool(user.is_root)
     session.permanent = True
 
 
@@ -245,6 +249,7 @@ def require_email():
         if user:
             session['needs_email'] = not user.email
             session['email_pending'] = bool(user.email) and not user.email_verified
+            session['is_root'] = bool(user.is_root)
     if session.get('needs_email') and request.endpoint not in (
             'add_email', 'logout', 'static', 'manifest', 'sw', 'health'):
         return redirect(url_for('add_email'))
@@ -253,6 +258,77 @@ def require_email():
 def logout():
     session.clear()
     return redirect(url_for('login'))
+
+# --- ADMIN (ROOT) ---
+def root_required(view):
+    @wraps(view)
+    def wrapper(*args, **kwargs):
+        user = db.session.get(User, session.get('user_id')) if session.get('user_id') else None
+        if not user:
+            return redirect(url_for('login'))
+        if not user.is_root:
+            abort(404)
+        return view(user, *args, **kwargs)
+    return wrapper
+
+
+@app.cli.command('set-root')
+@click.argument('username')
+@click.option('--off', is_flag=True)
+def set_root_command(username, off):
+    user = User.query.filter(db.func.lower(User.username) == username.lower()).first()
+    if not user:
+        raise click.ClickException(f'No existe el usuario {username}')
+    user.is_root = not off
+    db.session.commit()
+    click.echo(f"{user.username}: root={'no' if off else 'si'}")
+
+
+@app.route('/admin')
+@root_required
+def admin(user):
+    counts = {m.__table__.name: m.query.count() for m in backup.MODELS}
+    return render_template('admin.html', counts=counts, error=request.args.get('error'), info=request.args.get('info'))
+
+
+@app.route('/admin/backup')
+@root_required
+def admin_backup(user):
+    data = json.dumps(backup.export_data(), ensure_ascii=False, indent=1)
+    app.logger.info(json.dumps({'event': 'admin_backup_download', 'user_id': user.id, 'bytes': len(data)}))
+    filename = f"mobatai_vault_{datetime.utcnow().strftime('%Y%m%d-%H%M%S')}.json"
+    return Response(data, mimetype='application/json',
+                    headers={'Content-Disposition': f'attachment; filename={filename}'})
+
+
+@app.route('/admin/restore', methods=['POST'])
+@root_required
+def admin_restore(user):
+    archivo = request.files.get('backup')
+    if request.form.get('confirm') != 'RESTAURAR':
+        return redirect(url_for('admin', error='Escribí RESTAURAR para confirmar.'))
+    if not user.check_password(request.form.get('password')):
+        return redirect(url_for('admin', error='Contraseña incorrecta.'))
+    if not archivo or not archivo.filename:
+        return redirect(url_for('admin', error='Elegí un archivo de backup (.json).'))
+    try:
+        parsed = backup.parse(archivo.read())
+    except backup.BackupInvalido as e:
+        app.logger.warning(json.dumps({'event': 'admin_restore_invalid', 'user_id': user.id, 'reason': str(e)}))
+        return redirect(url_for('admin', error=f'El archivo no es un backup válido de Mobatai Vault ({e}).'))
+    username = user.username
+    snapshot = backup.save_snapshot(os.getenv('BACKUP_DIR', os.path.join(app.instance_path, 'backups')))
+    try:
+        counts = backup.restore(parsed, username)
+    except Exception as e:
+        db.session.rollback()
+        app.logger.error(json.dumps({'event': 'admin_restore_error', 'user_id': user.id, 'error': type(e).__name__}))
+        return redirect(url_for('admin', error=f'No se pudo restaurar ({e if isinstance(e, backup.BackupInvalido) else type(e).__name__}). La base quedó como estaba.'))
+    app.logger.warning(json.dumps({'event': 'admin_restore', 'user_id': user.id, 'counts': counts,
+                                   'snapshot': os.path.basename(snapshot)}))
+    session.clear()
+    return render_template('login.html', mode='message',
+                           info=f"Base restaurada: {counts['user']} usuarios y {counts['movie']} películas. Volvé a iniciar sesión.")
 
 # --- BACKUP ---
 @app.route('/dashboard/export')

@@ -9,7 +9,7 @@ from flask_limiter.util import get_remote_address
 
 def configure_security(app):
     app.config.update(
-        MAX_CONTENT_LENGTH=64 * 1024,
+        MAX_CONTENT_LENGTH=10 * 1024 * 1024,
         SESSION_COOKIE_HTTPONLY=True,
         SESSION_COOKIE_SAMESITE='Lax',
         SESSION_COOKIE_SECURE=os.getenv('COOKIE_SECURE', 'true').lower() == 'true',
@@ -25,10 +25,13 @@ def configure_security(app):
     def validate_input():
         if request.method != 'POST':
             return
+        limit = 10 * 1024 * 1024 if request.endpoint == 'admin_restore' else 64 * 1024
+        if (request.content_length or 0) > limit:
+            abort(413)
         data = request.get_json() if request.is_json else request.form
         if not hasattr(data, 'get'):
             abort(400)
-        limits = {'username': 254, 'password': 256, 'password_confirm': 256, 'email': 254, 'title': 200, 'titulo': 200,
+        limits = {'username': 254, 'password': 256, 'confirm': 20, 'password_confirm': 256, 'email': 254, 'title': 200, 'titulo': 200,
                   'poster_path': 200, 'poster': 500, 'platform': 50,
                   'opinion': 10000, 'query': 200, 'imdb_score': 10, 'date_watched': 10}
         for key, length in limits.items():
@@ -89,7 +92,7 @@ def configure_security(app):
     def apply_limits():
         for endpoint in ('login', 'register'):
             app.view_functions[endpoint] = limiter.limit('10 per minute', methods=['POST'])(app.view_functions[endpoint])
-        for endpoint in ('forgot_password', 'resend_verify', 'reset_password', 'add_email'):
+        for endpoint in ('forgot_password', 'resend_verify', 'reset_password', 'add_email', 'admin_restore'):
             app.view_functions[endpoint] = limiter.limit('5 per minute', methods=['POST'])(app.view_functions[endpoint])
         app.view_functions['oracle'] = limiter.limit(
             '5 per minute', methods=['POST'],

@@ -1,0 +1,53 @@
+{% extends "layout.html" %}
+{% block content %}
+<div class="mx-auto" style="max-width: 720px;">
+  <h2 class="fw-bold mb-1" style="color:var(--accent);">🛠️ Panel root</h2>
+  <p class="text-muted mb-4">Backups completos de la base: usuarios, películas y datos del Oráculo.</p>
+
+  {% if error %}<div class="alert alert-danger">{{ error }}</div>{% endif %}
+  {% if info %}<div class="alert alert-info">{{ info }}</div>{% endif %}
+
+  <div class="row g-3 mb-4 text-center">
+    {% for label, key in [('Usuarios', 'user'), ('Películas', 'movie'), ('Ya mostradas', 'oracle_shown'), ('Descartadas', 'oracle_blacklist')] %}
+    <div class="col-6 col-md-3">
+      <div class="p-3 rounded-3" style="background:var(--card-bg, #1E1E1E); border:1px solid rgba(255,255,255,0.06);">
+        <div class="fs-3 fw-bold">{{ counts[key] }}</div>
+        <div class="text-muted" style="font-size:0.8rem;">{{ label }}</div>
+      </div>
+    </div>
+    {% endfor %}
+  </div>
+
+  <div class="p-4 rounded-3 mb-4" style="background:var(--card-bg, #1E1E1E); border:1px solid rgba(255,255,255,0.06);">
+    <h5 class="fw-bold">📥 Descargar backup</h5>
+    <p class="text-muted" style="font-size:0.9rem;">Archivo JSON con toda la base. Incluye mails y hashes de contraseñas: guardalo en un lugar seguro.</p>
+    <a class="btn btn-accent rounded-pill px-4 fw-bold" href="{{ url_for('admin_backup') }}">Descargar backup</a>
+  </div>
+
+  <div class="p-4 rounded-3" style="background:var(--card-bg, #1E1E1E); border:1px solid rgba(255,23,68,0.35);">
+    <h5 class="fw-bold text-danger">⚠️ Restaurar base</h5>
+    <p class="text-muted" style="font-size:0.9rem;">
+      Reemplaza <strong>toda</strong> la base por el contenido del backup. Antes se guarda una copia automática en el servidor,
+      pero descargá un backup primero. Al terminar se cierra tu sesión.
+    </p>
+    <form method="POST" action="{{ url_for('admin_restore') }}" enctype="multipart/form-data" id="restore-form">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <div class="mb-3">
+        <input class="form-control" type="file" name="backup" accept=".json,application/json" required>
+      </div>
+      <div class="mb-3">
+        <input class="form-control" type="password" name="password" placeholder="Tu contraseña" required autocomplete="current-password">
+      </div>
+      <div class="mb-3">
+        <input class="form-control" type="text" name="confirm" placeholder="Escribí RESTAURAR" required autocomplete="off" pattern="RESTAURAR">
+      </div>
+      <button type="submit" class="btn btn-danger rounded-pill px-4 fw-bold">Restaurar base</button>
+    </form>
+  </div>
+</div>
+<script>
+  document.getElementById('restore-form').addEventListener('submit', e => {
+    if (!confirm('Esto reemplaza TODA la base. ¿Seguro?')) e.preventDefault();
+  });
+</script>
+{% endblock %}

@@ -132,6 +132,7 @@
                                 </span>
                             </li>
                             <li><a class="dropdown-item py-2" href="{{ url_for('export_csv') }}">📥 Exportar a CSV</a></li>
+                            {% if session.get('is_root') %}<li><a class="dropdown-item py-2" href="{{ url_for('admin') }}">🛠️ Panel root</a></li>{% endif %}
                             <li><hr class="dropdown-divider border-secondary"></li>
                             <li><form method="POST" action="{{ url_for('logout') }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button type="submit" class="dropdown-item text-danger py-2 fw-bold" >🚪 Salir</button></form></li>
                         </ul>
@@ -156,6 +157,7 @@
                 <a class="mobile-link" href="{{ url_for('top10') }}">🏆 Top 10</a>
                 <a class="mobile-link" href="{{ url_for('form') }}">✏️ Nueva entrada</a>
                 <a class="mobile-link" href="{{ url_for('export_csv') }}">📥 Exportar a CSV</a>
+                {% if session.get('is_root') %}<a class="mobile-link" href="{{ url_for('admin') }}">🛠️ Panel root</a>{% endif %}
                 <form method="POST" action="{{ url_for('logout') }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button type="submit" class="mobile-link danger" >🚪 Salir</button></form>
             </div>
             {% endif %}
