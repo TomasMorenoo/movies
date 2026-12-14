@@ -88,6 +88,7 @@ def run(dias=0, descargar=None):
     if not grupos:
         return resumen
     fuente = (descargar or descargar_dataset)()
+    resumen['dataset_mb'] = round((len(fuente) if isinstance(fuente, bytes) else os.path.getsize(fuente)) / 1e6, 1)
 
     imdb_ids = {}
     for tmdb_id, movies in grupos.items():
@@ -117,3 +118,29 @@ def run(dias=0, descargar=None):
                 m.imdb_score = nota
     db.session.commit()
     return resumen
+
+
+def enviar_reporte(resumen=None, error=None, segundos=None):
+    import mailer
+    to = os.getenv('IMDB_REPORT_EMAIL')
+    if not to:
+        return False
+    fecha = datetime.now().strftime('%d/%m/%Y %H:%M')
+    if error:
+        asunto = 'Mobatai Vault: falló la actualización de IMDb'
+        cuerpo = (f"La actualización de puntajes de IMDb del {fecha} falló.\n\n"
+                  f"Error: {error}\n\n"
+                  "Las notas quedaron como estaban y el dataset anterior se conservó. "
+                  "Se vuelve a intentar mañana a las 3 AM, o se puede correr a mano con:\n"
+                  "docker exec mobatai_vault flask --app app refresh-imdb")
+    else:
+        asunto = 'Mobatai Vault: puntajes de IMDb actualizados'
+        cuerpo = (f"La actualización de puntajes de IMDb del {fecha} terminó bien.\n\n"
+                  f"Dataset descargado: {resumen.get('dataset_mb', 0)} MB\n"
+                  f"Películas revisadas: {resumen['peliculas']}\n"
+                  f"Con nota: {resumen['actualizadas']}\n"
+                  f"Notas que cambiaron: {resumen['cambios']}\n"
+                  f"Todavía sin nota en IMDb: {resumen['sin_nota']}\n"
+                  f"Sin id de IMDb en TMDB: {resumen['sin_imdb_id']}\n"
+                  f"Duración: {segundos} s")
+    return mailer.send(to, asunto, cuerpo)

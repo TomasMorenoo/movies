@@ -288,12 +288,18 @@ def set_root_command(username, off):
 @app.cli.command('refresh-imdb')
 @click.option('--dias', default=0, show_default=True, help='Solo películas actualizadas hace más de N días (0 = todas).')
 def refresh_imdb_command(dias):
+    inicio = time.perf_counter()
     try:
         resumen = imdb_refresh.run(dias=dias)
-    except requests.RequestException as e:
+    except Exception as e:
+        db.session.rollback()
+        detalle = 'No se pudo descargar el dataset de IMDb' if isinstance(e, requests.RequestException) else type(e).__name__
         app.logger.error(json.dumps({'event': 'imdb_refresh_error', 'error': type(e).__name__}))
-        raise click.ClickException('No se pudo descargar el dataset de IMDb.')
-    app.logger.info(json.dumps({'event': 'imdb_refresh', **resumen}))
+        imdb_refresh.enviar_reporte(error=f'{detalle} ({type(e).__name__})')
+        raise click.ClickException(detalle)
+    segundos = round(time.perf_counter() - inicio, 1)
+    app.logger.info(json.dumps({'event': 'imdb_refresh', 'segundos': segundos, **resumen}))
+    imdb_refresh.enviar_reporte(resumen=resumen, segundos=segundos)
     click.echo(json.dumps(resumen, ensure_ascii=False))
 
 

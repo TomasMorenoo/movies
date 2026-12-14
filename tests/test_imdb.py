@@ -57,6 +57,7 @@ class ImdbRefreshTests(unittest.TestCase):
         self.assertEqual(notas['Dune 2'], '8.4')
         self.assertEqual(notas['Inception'], '8.8')
         self.assertIsNone(notas['Sin IMDb'])
+        resumen.pop('dataset_mb')
         self.assertEqual(resumen, {'peliculas': 4, 'actualizadas': 3, 'cambios': 3, 'sin_nota': 0, 'sin_imdb_id': 1})
         self.assertEqual(Movie.query.filter_by(title='Resident Evil').one().imdb_id, 'tt35538033')
 
@@ -143,6 +144,40 @@ class ImdbRefreshTests(unittest.TestCase):
                 self.assertIsNotNone(m.imdb_updated_at)
         finally:
             app.config['WTF_CSRF_ENABLED'] = True
+
+    def test_mail_cuando_sale_bien(self):
+        with patch.dict(os.environ, {'IMDB_REPORT_EMAIL': 'yo@example.com'}), \
+             patch('imdb_refresh.get_movie_details', side_effect=self.details), \
+             patch('imdb_refresh.descargar_dataset', return_value=DATASET), \
+             patch('mailer.send', return_value=True) as send:
+            result = app.test_cli_runner().invoke(args=['refresh-imdb'])
+        self.assertEqual(result.exit_code, 0)
+        to, asunto, cuerpo = send.call_args[0]
+        self.assertEqual(to, 'yo@example.com')
+        self.assertIn('actualizados', asunto)
+        self.assertIn('Con nota: 3', cuerpo)
+
+    def test_mail_cuando_falla_la_descarga(self):
+        import requests
+        with patch.dict(os.environ, {'IMDB_REPORT_EMAIL': 'yo@example.com'}), \
+             patch('imdb_refresh.get_movie_details', side_effect=self.details), \
+             patch('imdb_refresh.descargar_dataset', side_effect=requests.ConnectionError()), \
+             patch('mailer.send', return_value=True) as send:
+            result = app.test_cli_runner().invoke(args=['refresh-imdb'])
+        self.assertNotEqual(result.exit_code, 0)
+        to, asunto, cuerpo = send.call_args[0]
+        self.assertIn('falló', asunto)
+        self.assertIn('ConnectionError', cuerpo)
+        self.assertIsNone(Movie.query.filter_by(title='Verity').one().imdb_score)
+
+    def test_sin_mail_configurado_no_manda(self):
+        with patch.dict(os.environ, {}, clear=False), \
+             patch('imdb_refresh.get_movie_details', side_effect=self.details), \
+             patch('imdb_refresh.descargar_dataset', return_value=DATASET), \
+             patch('mailer.send') as send:
+            os.environ.pop('IMDB_REPORT_EMAIL', None)
+            app.test_cli_runner().invoke(args=['refresh-imdb'])
+        send.assert_not_called()
 
     def test_comando_cli(self):
         with patch('imdb_refresh.get_movie_details', side_effect=self.details), \

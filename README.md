@@ -101,6 +101,8 @@ Cron en el VPS:
 0 3 * * * docker exec mobatai_vault flask --app app refresh-imdb >> $HOME/logs/mobatai_imdb.log 2>&1
 ```
 
+Al terminar manda un mail a `IMDB_REPORT_EMAIL` con el resumen, o con el error si falló la descarga.
+
 Datos: IMDb Non-Commercial Datasets (uso personal y no comercial).
 
 ## Seguridad
