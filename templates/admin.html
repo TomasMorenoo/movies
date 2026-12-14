@@ -10,7 +10,7 @@
   <div class="row g-3 mb-4 text-center">
     {% for label, key in [('Usuarios', 'user'), ('Películas', 'movie'), ('Ya mostradas', 'oracle_shown'), ('Descartadas', 'oracle_blacklist')] %}
     <div class="col-6 col-md-3">
-      <div class="p-3 rounded-3" style="background:var(--card-bg, #1E1E1E); border:1px solid rgba(255,255,255,0.06);">
+      <div class="p-3 rounded-3" style="background:var(--bg-card); border:1px solid rgba(255,255,255,0.06);">
         <div class="fs-3 fw-bold">{{ counts[key] }}</div>
         <div class="text-muted" style="font-size:0.8rem;">{{ label }}</div>
       </div>
@@ -18,13 +18,47 @@
     {% endfor %}
   </div>
 
-  <div class="p-4 rounded-3 mb-4" style="background:var(--card-bg, #1E1E1E); border:1px solid rgba(255,255,255,0.06);">
+  <div class="p-4 rounded-3 mb-4" style="background:var(--bg-card); border:1px solid rgba(255,255,255,0.06);">
+    <h5 class="fw-bold mb-3">👥 Usuarios</h5>
+    <div class="table-responsive">
+      <table class="table admin-table align-middle mb-0">
+        <thead>
+          <tr>
+            <th>#</th><th>Usuario</th><th>Mail</th><th class="text-center">Rol</th>
+            <th class="text-end" title="Vistas / Volver a ver / Watchlist / Abandonadas">Películas</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for u, total, vistas, volver, watchlist, abandonadas in usuarios %}
+          <tr>
+            <td class="text-muted">{{ u.id }}</td>
+            <td class="fw-bold">{{ u.username }}</td>
+            <td>
+              {% if u.email %}
+                {{ u.email }}
+                {% if u.email_verified %}<span class="badge badge-ok ms-1">verificado</span>
+                {% else %}<span class="badge badge-warn ms-1">sin verificar</span>{% endif %}
+              {% else %}<span class="badge badge-off">sin mail</span>{% endif %}
+            </td>
+            <td class="text-center">{% if u.is_root %}<span class="badge badge-root">root</span>{% else %}<span class="text-muted">usuario</span>{% endif %}</td>
+            <td class="text-end">
+              <span class="fw-bold">{{ total }}</span>
+              <div class="text-muted" style="font-size:0.75rem;">{{ vistas }} vistas · {{ volver }} volver a ver · {{ watchlist }} watchlist · {{ abandonadas }} aband.</div>
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <div class="p-4 rounded-3 mb-4" style="background:var(--bg-card); border:1px solid rgba(255,255,255,0.06);">
     <h5 class="fw-bold">📥 Descargar backup</h5>
     <p class="text-muted" style="font-size:0.9rem;">Archivo JSON con toda la base. Incluye mails y hashes de contraseñas: guardalo en un lugar seguro.</p>
     <a class="btn btn-accent rounded-pill px-4 fw-bold" href="{{ url_for('admin_backup') }}">Descargar backup</a>
   </div>
 
-  <div class="p-4 rounded-3" style="background:var(--card-bg, #1E1E1E); border:1px solid rgba(255,23,68,0.35);">
+  <div class="p-4 rounded-3" style="background:var(--bg-card); border:1px solid rgba(255,23,68,0.35);">
     <h5 class="fw-bold text-danger">⚠️ Restaurar base</h5>
     <p class="text-muted" style="font-size:0.9rem;">
       Reemplaza <strong>toda</strong> la base por el contenido del backup. Antes se guarda una copia automática en el servidor,
@@ -36,15 +70,29 @@
         <input class="form-control" type="file" name="backup" accept=".json,application/json" required>
       </div>
       <div class="mb-3">
+        <label class="form-label">Paso 1 · Tu contraseña</label>
         <input class="form-control" type="password" name="password" placeholder="Tu contraseña" required autocomplete="current-password">
       </div>
       <div class="mb-3">
+        <label class="form-label">Paso 2 · Escribí RESTAURAR para confirmar</label>
         <input class="form-control" type="text" name="confirm" placeholder="Escribí RESTAURAR" required autocomplete="off" pattern="RESTAURAR">
       </div>
       <button type="submit" class="btn btn-danger rounded-pill px-4 fw-bold">Restaurar base</button>
     </form>
   </div>
 </div>
+<style>
+  #restore-form .form-control { background-color: #2B2B2B; border: 1px solid rgba(255,255,255,0.28); color: #fff; }
+  #restore-form .form-control:focus { background-color: #333; border-color: var(--accent); color: #fff; }
+  #restore-form .form-control::placeholder { color: #B5B5B5; }
+  #restore-form .form-label { font-size: 0.85rem; color: var(--text-muted); margin-bottom: 4px; }
+  .admin-table { --bs-table-bg: transparent; --bs-table-color: var(--text-main); --bs-table-border-color: rgba(255,255,255,0.08); font-size: 0.9rem; }
+  .admin-table th { color: var(--text-muted); font-weight: 600; font-size: 0.8rem; text-transform: uppercase; }
+  .badge-ok { background: rgba(0,200,83,0.18); color: #69F0AE; }
+  .badge-warn { background: rgba(255,171,0,0.18); color: #FFD740; }
+  .badge-off { background: rgba(255,255,255,0.1); color: #BDBDBD; }
+  .badge-root { background: rgba(0,229,255,0.18); color: var(--accent); }
+</style>
 <script>
   document.getElementById('restore-form').addEventListener('submit', e => {
     if (!confirm('Esto reemplaza TODA la base. ¿Seguro?')) e.preventDefault();

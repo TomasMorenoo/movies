@@ -307,7 +307,15 @@ def refresh_imdb_command(dias):
 @root_required
 def admin(user):
     counts = {m.__table__.name: m.query.count() for m in backup.MODELS}
-    return render_template('admin.html', counts=counts, error=request.args.get('error'), info=request.args.get('info'))
+    activas = db.and_(Movie.is_watchlist.is_(False), Movie.abandoned.is_(False))
+    vistas = db.func.count(Movie.id).filter(db.and_(activas, Movie.rating.isnot(None)))
+    volver = db.func.count(Movie.id).filter(db.and_(activas, Movie.rating.is_(None)))
+    usuarios = (db.session.query(User, db.func.count(Movie.id), vistas, volver,
+                                 db.func.count(Movie.id).filter(Movie.is_watchlist.is_(True)),
+                                 db.func.count(Movie.id).filter(Movie.abandoned.is_(True)))
+                .outerjoin(Movie, Movie.user_id == User.id).group_by(User.id).order_by(User.id).all())
+    return render_template('admin.html', counts=counts, usuarios=usuarios,
+                           error=request.args.get('error'), info=request.args.get('info'))
 
 
 @app.route('/admin/backup')

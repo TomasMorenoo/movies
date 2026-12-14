@@ -59,8 +59,15 @@ class AdminTests(unittest.TestCase):
 
     def test_root_ve_panel_y_descarga_backup(self):
         self.login()
-        self.assertIn('Panel root', self.client.get('/dashboard/index').text)
-        self.assertEqual(self.client.get('/admin').status_code, 200)
+        index = self.client.get('/dashboard/index').text
+        self.assertIn('Panel root', index)
+        self.assertRegex(index, r'>1</div>\s*<small[^>]*>Películas vistas</small>')
+        panel = self.client.get('/admin').text
+        self.assertIn('tomas@example.com', panel)
+        self.assertIn('otro@example.com', panel)
+        self.assertIn('verificado', panel)
+        self.assertIn('sin verificar', panel)
+        self.assertIn('1 vistas · 0 volver a ver · 0 watchlist · 0 aband.', panel)
         res = self.client.get('/admin/backup')
         self.assertIn('attachment', res.headers['Content-Disposition'])
         data = json.loads(res.data)
