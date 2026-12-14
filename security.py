@@ -8,6 +8,9 @@ from flask_limiter.util import get_remote_address
 
 
 def configure_security(app):
+    if os.getenv('TRUST_PROXY', 'false').lower() == 'true':
+        from werkzeug.middleware.proxy_fix import ProxyFix
+        app.wsgi_app = ProxyFix(app.wsgi_app, x_for=1, x_proto=1)
     app.config.update(
         MAX_CONTENT_LENGTH=10 * 1024 * 1024,
         SESSION_COOKIE_HTTPONLY=True,

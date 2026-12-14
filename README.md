@@ -105,6 +105,18 @@ Al terminar manda un mail a `IMDB_REPORT_EMAIL` con el resumen, o con el error s
 
 Datos: IMDb Non-Commercial Datasets (uso personal y no comercial).
 
+## Backups
+
+`scripts/backup.sh` hace un `pg_dump` comprimido de la base y conserva 14 días.
+En el VPS corre desde cron:
+
+```
+30 2 * * * /vps/clientes/backups/movies/backup.sh >> $HOME/logs/mobatai_backup.log 2>&1
+```
+
+Para restaurar: `zcat movies_AAAAMMDD_HHMM.sql.gz | docker exec -i mobatai_db psql -U <usuario> -d <base>`.
+El panel root también permite descargar y restaurar un backup JSON.
+
 ## Seguridad
 
 Ver [SECURITY.md](SECURITY.md).

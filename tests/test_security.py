@@ -77,3 +77,17 @@ class SecurityTests(unittest.TestCase):
 
 if __name__ == '__main__':
     unittest.main()
+
+
+class ProxyFixTests(unittest.TestCase):
+    def test_trust_proxy_usa_ip_del_cliente(self):
+        from flask import Flask, request
+        import security
+        for confiar, esperado in (('true', '203.0.113.7'), ('false', '127.0.0.1')):
+            demo = Flask('demo')
+            demo.secret_key = 'x' * 40
+            demo.add_url_rule('/ip', 'ip', lambda: request.remote_addr)
+            with patch.dict(os.environ, {'TRUST_PROXY': confiar}):
+                security.configure_security(demo)
+            res = demo.test_client().get('/ip', headers={'X-Forwarded-For': '203.0.113.7'})
+            self.assertEqual(res.text, esperado)
