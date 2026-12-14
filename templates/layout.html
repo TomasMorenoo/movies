@@ -68,36 +68,37 @@
         .mobile-menu {
             display: none;
             flex-direction: column;
-            gap: 8px;
-            padding: 1rem 0 0.5rem;
+            gap: 2px;
+            padding: 0.75rem 0 0.25rem;
             border-top: 1px solid rgba(255, 255, 255, 0.08);
             margin-top: 0.75rem;
         }
         .mobile-menu.open { display: flex; }
         .mobile-menu .mobile-user-header {
-            text-align: center;
-            color: var(--accent);
-            font-weight: 600;
-            font-size: 0.9rem;
-            padding-bottom: 8px;
-            border-bottom: 1px solid rgba(255, 255, 255, 0.08);
-            margin-bottom: 4px;
+            display: flex; align-items: center; gap: 10px;
+            color: var(--text-muted);
+            font-size: 0.8rem;
+            padding: 4px 12px 10px;
         }
-        .mobile-menu a {
-            width: 100%;
-            text-align: center;
-        }
+        .mobile-menu .mobile-user-header strong { color: var(--accent); font-size: 0.95rem; }
+        .mobile-menu form { margin: 0; }
         .mobile-menu .mobile-link {
-            display: block;
-            padding: 10px;
+            display: flex; align-items: center; gap: 12px;
+            width: 100%;
+            padding: 11px 12px;
             color: var(--text-main);
             text-decoration: none;
-            border-radius: 8px;
+            text-align: left;
+            background: none; border: none;
+            border-radius: 10px;
+            font: inherit; font-weight: 500; font-size: 0.95rem;
             transition: background 0.2s, color 0.2s;
-            font-weight: 500;
         }
-        .mobile-menu .mobile-link:hover { background: rgba(255,255,255,0.05); color: var(--accent); }
+        .mobile-menu .mobile-link .ico { width: 22px; text-align: center; }
+        .mobile-menu .mobile-link:hover, .mobile-menu .mobile-link.active { background: rgba(0, 229, 255, 0.08); color: var(--accent); }
+        .mobile-menu .mobile-sep { height: 1px; background: rgba(255, 255, 255, 0.08); margin: 6px 0; }
         .mobile-menu .mobile-link.danger { color: #ff6b6b; }
+        .mobile-menu .mobile-link.danger:hover { background: rgba(255, 107, 107, 0.1); }
         .mobile-menu .mobile-link.danger:hover { background: rgba(255, 107, 107, 0.1); }
     </style>
     <script>if ('serviceWorker' in navigator) { navigator.serviceWorker.register('/sw.js'); }</script>
@@ -151,14 +152,15 @@
             <!-- Mobile menu panel -->
             {% if session.get('username') %}
             <div class="mobile-menu d-md-none" id="mobileMenu">
-                <div class="mobile-user-header">👤 {{ session.get('username') }}</div>
-                <a class="mobile-link" href="{{ url_for('oracle') }}">👁️ Oráculo</a>
-                <a class="mobile-link" href="{{ url_for('stats') }}">📊 Stats</a>
-                <a class="mobile-link" href="{{ url_for('top10') }}">🏆 Top 10</a>
-                <a class="mobile-link" href="{{ url_for('form') }}">✏️ Nueva entrada</a>
-                <a class="mobile-link" href="{{ url_for('export_csv') }}">📥 Exportar a CSV</a>
-                {% if session.get('is_root') %}<a class="mobile-link" href="{{ url_for('admin') }}">🛠️ Panel root</a>{% endif %}
-                <form method="POST" action="{{ url_for('logout') }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button type="submit" class="mobile-link danger" >🚪 Salir</button></form>
+                <div class="mobile-user-header">👤 <span>Hola, <strong>{{ session.get('username') }}</strong></span></div>
+                {% for endpoint, ico, label in [('index', '🎬', 'Mi bóveda'), ('oracle', '👁️', 'Oráculo'), ('stats', '📊', 'Stats'), ('top10', '🏆', 'Top 10'), ('form', '✏️', 'Nueva entrada')] %}
+                <a class="mobile-link{{ ' active' if request.endpoint == endpoint }}" href="{{ url_for(endpoint) }}"><span class="ico">{{ ico }}</span>{{ label }}</a>
+                {% endfor %}
+                <div class="mobile-sep"></div>
+                <a class="mobile-link" href="{{ url_for('export_csv') }}"><span class="ico">📥</span>Exportar a CSV</a>
+                {% if session.get('is_root') %}<a class="mobile-link{{ ' active' if request.endpoint == 'admin' }}" href="{{ url_for('admin') }}"><span class="ico">🛠️</span>Panel root</a>{% endif %}
+                <div class="mobile-sep"></div>
+                <form method="POST" action="{{ url_for('logout') }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button type="submit" class="mobile-link danger"><span class="ico">🚪</span>Salir</button></form>
             </div>
             {% endif %}
         </div>
