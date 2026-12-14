@@ -71,3 +71,27 @@ class OrigenOraculoTests(OracleBase):
         self.guardar(505)
         html = self.client.get('/dashboard/index').get_data(as_text=True)
         self.assertEqual(html.count('class="oracle-badge"'), 1)
+
+
+class AciertosStatsTests(OracleBase):
+    def test_bloque_de_aciertos(self):
+        with app.app_context():
+            for i, (rating, extra) in enumerate([(90, {}), (76, {}), (60, {}), (None, {'is_watchlist': True}),
+                                                 (None, {'abandoned': True})]):
+                db.session.add(Movie(user_id=self.user_id, tmdb_id=900 + i, title=f'Orac{i}', rating=rating,
+                                     from_oracle=True, **extra))
+                db.session.add(OracleRecommendation(user_id=self.user_id, tmdb_id=900 + i, title=f'Orac{i}'))
+            db.session.add(OracleRecommendation(user_id=self.user_id, tmdb_id=999, title='Nunca agregada'))
+            db.session.commit()
+        html = self.client.get('/dashboard/stats').get_data(as_text=True)
+        self.assertIn('Aciertos del Oráculo', html)
+        self.assertIn('67%', html)
+        self.assertIn('75/100', html)
+        for t in ('Orac0', 'Orac1', 'Orac2'):
+            self.assertIn(t, html)
+        self.assertNotIn('Orac3 <b', html)
+        self.assertIn('1 abandonada', html)
+
+    def test_sin_resultados(self):
+        html = self.client.get('/dashboard/stats').get_data(as_text=True)
+        self.assertIn('Todavía no puntuaste ninguna película que te haya recomendado el Oráculo', html)

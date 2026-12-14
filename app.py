@@ -505,6 +505,22 @@ def stats():
 
     top_perfil, kw_evita = oracle_helper.build_taste_profile(calificadas)
 
+    del_oraculo = [p for p in todas if p.from_oracle]
+    evaluadas = sorted([p for p in del_oraculo if p.rating is not None and not p.abandoned and not p.is_watchlist],
+                       key=lambda p: -p.rating)
+    aciertos = sum(1 for p in evaluadas if p.rating >= escala.ME_GUSTO_DESDE)
+    oraculo = {
+        'mostradas': OracleRecommendation.query.filter_by(user_id=session['user_id']).count(),
+        'agregadas': len(del_oraculo),
+        'evaluadas': evaluadas,
+        'pendientes': sum(1 for p in del_oraculo if not p.abandoned and (p.is_watchlist or p.rating is None)),
+        'abandonadas': sum(1 for p in del_oraculo if p.abandoned),
+        'aciertos': aciertos,
+        'porcentaje': round(aciertos * 100 / len(evaluadas)) if evaluadas else None,
+        'promedio': round(sum(p.rating for p in evaluadas) / len(evaluadas)) if evaluadas else None,
+        'rangos': escala.contar(p.rating for p in evaluadas),
+    }
+
     stats_data = {
         'total_vistas': len(calificadas),
         'total_minutos': total_minutos,
@@ -525,6 +541,7 @@ def stats():
         'ultima': ultima,
         'perfil_keywords': top_perfil,
         'perfil_evita': kw_evita,
+        'oraculo': oraculo,
     }
 
     return render_template('stats.html', stats=stats_data)

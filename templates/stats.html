@@ -19,6 +19,9 @@
                   min-width: 28px; transition: width 0.9s ease; }
     .hbar-count { width: 22px; min-width: 22px; text-align: left; color: var(--text-muted); font-size: 0.74rem; }
     .hbar-label-dist { width: 105px; min-width: 105px; }
+    .oracle-chip { display: inline-flex; align-items: center; gap: 6px; background: rgba(255,255,255,0.05); border: 1px solid rgba(255,255,255,0.08); border-radius: 50px; padding: 3px 4px 3px 10px; font-size: 0.75rem; color: var(--text-main, #ddd); }
+    .oracle-chip b { border-radius: 50px; padding: 1px 7px; font-size: 0.7rem; }
+    @media (max-width: 576px) { .oracle-kpi { flex: 0 0 33.333%; } }
 
     /* ---- Gráfico anual lineal ---- */
     .year-chart-wrap { width: 100%; }
@@ -309,6 +312,43 @@
         </div>
     </div>
 
+</div>
+
+<!-- ══════════════ ACIERTOS DEL ORÁCULO ══════════════ -->
+{% set o = stats.oraculo %}
+<div class="stat-card p-3 p-md-4 mb-4 shadow-sm">
+    <p class="section-title">🔮 Aciertos del Oráculo</p>
+    <div class="row g-2 mb-3 text-center">
+        {% for val, lbl, color in [
+            (o.mostradas, 'Te mostró', 'var(--accent)'),
+            (o.agregadas, 'Agregaste', 'var(--accent)'),
+            (o.evaluadas|length, 'Puntuaste', '#9D00FF'),
+            (o.pendientes, 'Pendientes', '#FF9100'),
+            ((o.porcentaje ~ '%') if o.porcentaje is not none else '—', 'Aciertos', '#00E676'),
+        ] %}
+        <div class="col oracle-kpi">
+            <div class="kpi-value" style="color:{{ color }}; font-size:1.5rem;">{{ val }}</div>
+            <small class="text-muted text-uppercase fw-bold" style="font-size:0.58rem; letter-spacing:1px;">{{ lbl }}</small>
+        </div>
+        {% endfor %}
+    </div>
+    {% if o.evaluadas %}
+    <p class="text-muted small mb-2">
+        Acierto = la puntuaste desde {{ ESCALA[2].desde }} (me gustó o más). Promedio de lo que te recomendó: <strong style="color:var(--accent);">{{ o.promedio }}/100</strong>{% if o.abandonadas %} · {{ o.abandonadas }} abandonada{{ 's' if o.abandonadas > 1 }}{% endif %}.
+    </p>
+    <div class="d-flex flex-wrap gap-2 mb-3">
+        {% for f in ESCALA %}{% if o.rangos[f.clave] %}
+        <span class="badge rounded-pill" style="background:{{ f.color }}; color:{{ f.texto }}; font-size:0.72rem;">{{ f.corto }}: {{ o.rangos[f.clave] }}</span>
+        {% endif %}{% endfor %}
+    </div>
+    <div class="d-flex flex-wrap gap-2">
+        {% for p in o.evaluadas %}{% set f = franja(p.rating) %}
+        <span class="oracle-chip" title="{{ f.nombre }}">{{ p.title }} <b style="background:{{ f.color }}; color:{{ f.texto }};">{{ p.rating }}</b></span>
+        {% endfor %}
+    </div>
+    {% else %}
+    <p class="text-muted small m-0">Todavía no puntuaste ninguna película que te haya recomendado el Oráculo. Cuando veas una y la califiques, acá vas a ver si acertó.</p>
+    {% endif %}
 </div>
 
 <script>
