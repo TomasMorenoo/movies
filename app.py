@@ -789,7 +789,8 @@ def oracle():
             r['imdb_score'] = notas_imdb.get(r.pop('_imdb_id', None))
 
         regulares = [r for r in resultados_finales if not r['bonus']][:cantidad]
-        bonus = [r for r in resultados_finales if r['bonus']][:1]
+        ids_regulares = {r['tmdb_id'] for r in regulares if r['tmdb_id']}
+        bonus = [r for r in resultados_finales if r['bonus'] and (not r['tmdb_id'] or r['tmdb_id'] not in ids_regulares)][:1]
         finales = regulares + bonus
 
         if not regulares:

@@ -193,6 +193,27 @@ class OracleExclusionTests(OracleBase):
         result, _ = self.post_oracle(groq_response())
         self.assertNotIn(titulo, [p['original_title'] for p in result.get_json()['peliculas']])
 
+    def test_bonus_salta_candidatos_ya_vistos(self):
+        contenido = dict(LLM_CONTENT)
+        contenido['bonus'] = [
+            {'title': 'Vista 0', 'original_title': 'Vista 0', 'year': '1990', 'director': 'Y', 'why_it_is_essential': 'e'},
+            {'title': 'Peli 0', 'original_title': 'Peli 0', 'year': '1990', 'director': 'Y', 'why_it_is_essential': 'e'},
+            {'title': 'Clasico', 'original_title': 'Clasico', 'year': '1990', 'director': 'Y', 'why_it_is_essential': 'e'},
+        ]
+        resp = groq_response()
+        resp.json.return_value['choices'][0]['message']['content'] = json.dumps(contenido)
+        vista = {'id': 100, 'title': 'Vista 0', 'original_title': 'Vista 0', 'original_language': 'en',
+                 'poster_path': None, 'overview': '', 'release_date': '1990-01-01'}
+        tmdb = lambda titulo, anio: vista if titulo == 'Vista 0' else {
+            'id': abs(hash(titulo)) % 100000 + 1000, 'title': titulo, 'original_title': titulo,
+            'original_language': 'en', 'poster_path': None, 'overview': '', 'release_date': '2000-01-01'}
+        with patch('app.requests.post', return_value=resp), \
+             patch('app.oracle_helper.buscar_en_tmdb', side_effect=tmdb), \
+             patch('app.get_movie_details', return_value=None), \
+             self.assertLogs(app.logger, level='INFO'):
+            data = self.client.post('/dashboard/oracle', json={'cantidad': 3}).get_json()
+        self.assertEqual([p['original_title'] for p in data['peliculas'] if p['bonus']], ['Clasico'])
+
     def test_ocultar_valida_el_payload(self):
         for body in ({'tmdb_ids': [1, 2], 'titulos': ['A']}, {'tmdb_ids': 'x', 'titulos': []},
                      {'tmdb_ids': list(range(21)), 'titulos': ['t'] * 21}):

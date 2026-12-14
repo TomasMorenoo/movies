@@ -224,19 +224,21 @@ La respuesta DEBE seguir EXACTAMENTE este esquema JSON:
       "feeling_after_watching": ""
     }}
   ],
-  "bonus": {{
-    "title": "",
-    "original_title": "",
-    "year": "",
-    "director": "",
-    "why_it_is_essential": "",
-    "feeling_after_watching": ""
-  }}
+  "bonus": [
+    {{
+      "title": "",
+      "original_title": "",
+      "year": "",
+      "director": "",
+      "why_it_is_essential": "",
+      "feeling_after_watching": ""
+    }}
+  ]
 }}
 
 REGLAS IMPORTANTES:
 - recommendations debe tener EXACTAMENTE {cantidad + 3} peliculas.
-- bonus debe tener EXACTAMENTE 1 pelicula.
+- bonus debe tener EXACTAMENTE 3 peliculas candidatas, ordenadas de la mas recomendada a la menos (se mostrara solo la primera que el usuario no haya visto).
 - NO repitas peliculas del historial.
 - NO recomiendes peliculas de la watchlist.
 - NO recomiendes peliculas abandonadas.
@@ -550,7 +552,7 @@ def parsear_respuesta(texto, cantidad):
     todos = [i for i in (_a_item(r, 'why_it_fits', False) for r in parsed['recommendations'][:cantidad + 3]) if i]
     if not todos:
         raise RespuestaInvalida('empty')
-    bonus = _a_item(parsed.get('bonus'), 'why_it_is_essential', True)
-    if bonus:
-        todos.append(bonus)
+    bonus = parsed.get('bonus')
+    candidatos = bonus[:3] if isinstance(bonus, list) else [bonus]
+    todos.extend(i for i in (_a_item(b, 'why_it_is_essential', True) for b in candidatos) if i)
     return todos

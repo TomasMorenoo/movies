@@ -40,5 +40,13 @@ class RespuestaIATests(unittest.TestCase):
         self.assertLess(len(todos[0]['justificacion']), 1200)
 
 
+class BonusCandidatosTests(unittest.TestCase):
+    def test_bonus_lista_de_tres_candidatos_en_orden(self):
+        recs = [{'title': f'R{i}', 'original_title': f'R{i}', 'year': '2000', 'director': 'D', 'why_it_fits': 'x'} for i in range(3)]
+        bonus = [{'title': t, 'original_title': t, 'year': '1972', 'director': 'C', 'why_it_is_essential': 'clasico'} for t in ('B1', 'B2', 'B3', 'B4')]
+        todos = parsear_respuesta(json.dumps({'recommendations': recs, 'bonus': bonus}), 3)
+        self.assertEqual([t['titulo'] for t in todos if t['bonus']], ['B1', 'B2', 'B3'])
+
+
 if __name__ == '__main__':
     unittest.main()
